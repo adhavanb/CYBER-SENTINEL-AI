@@ -137,3 +137,40 @@ export const riskDistribution = [
 ];
 
 export const demoNotice = "Demonstration environment — all records are fictional and must not be used as evidence.";
+
+export type FraudNetworkEntityType = "Complaint" | "Domain" | "Website" | "UPI ID" | "Email" | "IP Address";
+
+export type FraudNetworkEntity = {
+  id: string;
+  label: string;
+  entityType: FraudNetworkEntityType;
+  note: string;
+  risk: "High" | "Medium" | "Unverified";
+};
+
+export const fraudNetworkEntities: FraudNetworkEntity[] = [
+  { id: "complaint", label: "DEMO-CC-0481", entityType: "Complaint", note: "Fictional investment approach complaint.", risk: "High" },
+  { id: "domain", label: "portal-review.example.net", entityType: "Domain", note: "Fictional domain reference; registration is not verified.", risk: "High" },
+  { id: "upi", label: "demo.sender@upi.invalid", entityType: "UPI ID", note: "Unverified fictional payment reference.", risk: "High" },
+  { id: "website", label: "signin-check.example.invalid", entityType: "Website", note: "Reserved example address used only for this prototype.", risk: "Medium" },
+  { id: "email", label: "analyst@example.invalid", entityType: "Email", note: "Reserved example address; no real person is represented.", risk: "Unverified" },
+  { id: "ip", label: "192.0.2.41", entityType: "IP Address", note: "Documentation-only address range.", risk: "Unverified" },
+];
+
+export type FraudNetworkRelationship = {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  tone: "warning" | "destructive" | "info" | "success" | "primary";
+};
+
+export const fraudNetworkRelationships: FraudNetworkRelationship[] = [
+  { id: "relationship-domain-complaint", source: "domain", target: "complaint", label: "Mentioned in report", tone: "warning" },
+  { id: "relationship-upi-complaint", source: "upi", target: "complaint", label: "Unverified reference", tone: "destructive" },
+  { id: "relationship-complaint-website", source: "complaint", target: "website", label: "Submitted link", tone: "info" },
+  { id: "relationship-complaint-email", source: "complaint", target: "email", label: "Reported contact", tone: "success" },
+  { id: "relationship-complaint-ip", source: "complaint", target: "ip", label: "Sample DNS record", tone: "primary" },
+];
+
+export const fraudNetworkEvidenceReferences = ["EVD-DEMO-142 · Web capture", "EVD-DEMO-141 · Indicator review"];

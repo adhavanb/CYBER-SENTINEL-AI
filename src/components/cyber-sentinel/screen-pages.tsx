@@ -384,9 +384,7 @@ function PaymentAnalysis() {
   </div>;
 }
 function FraudNetwork() {
-  const screen = getScreenDefinition("fraud-network");
-  if (!screen) return null;
-  return <div className="space-y-5"><PageHeading screen={screen} action={<Button variant="outline" onClick={() => toast.info("Graph image export is not connected in this demo.")}><Download /> Export graph</Button>} /><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">Complaints</Badge><Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">Domains</Badge><Badge variant="outline" className="border-info/30 bg-info/10 text-info">Websites</Badge><Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive">Payment references</Badge><Badge variant="outline" className="border-success/30 bg-success/10 text-success">Contacts</Badge></div><InteractiveNetwork /></div>;
+  return <InteractiveNetwork />;
 }
 
 function CampaignSimilarity() {

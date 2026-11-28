@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Keep the demo screens, navigation, and fictional records in shared frontend modules so the 30-screen prototype stays consistent without a backend.

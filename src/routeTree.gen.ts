@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ScreenRouteImport } from './routes/$screen'
+import { Route as ComplaintDetailsIdRouteImport } from './routes/complaint-details.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreenRoute = ScreenRouteImport.update({
+  id: '/$screen',
+  path: '/$screen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComplaintDetailsIdRoute = ComplaintDetailsIdRouteImport.update({
+  id: '/complaint-details/$id',
+  path: '/complaint-details/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$screen': typeof ScreenRoute
+  '/complaint-details/$id': typeof ComplaintDetailsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$screen': typeof ScreenRoute
+  '/complaint-details/$id': typeof ComplaintDetailsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$screen': typeof ScreenRoute
+  '/complaint-details/$id': typeof ComplaintDetailsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/$screen' | '/complaint-details/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/$screen' | '/complaint-details/$id'
+  id: '__root__' | '/' | '/$screen' | '/complaint-details/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ScreenRoute: typeof ScreenRoute
+  ComplaintDetailsIdRoute: typeof ComplaintDetailsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$screen': {
+      id: '/$screen'
+      path: '/$screen'
+      fullPath: '/$screen'
+      preLoaderRoute: typeof ScreenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/complaint-details/$id': {
+      id: '/complaint-details/$id'
+      path: '/complaint-details/$id'
+      fullPath: '/complaint-details/$id'
+      preLoaderRoute: typeof ComplaintDetailsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ScreenRoute: ScreenRoute,
+  ComplaintDetailsIdRoute: ComplaintDetailsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

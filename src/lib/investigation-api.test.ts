@@ -1,0 +1,330 @@
+import * as XLSX from "xlsx";
+import { describe, expect, it } from "vitest";
+import {
+  createInitialInvestigationDataset,
+  normalizeVerificationStatus,
+  SYNTHETIC_DEMO_BANNER,
+} from "@/lib/investigation-model";
+import {
+  extractIndicatorsFromText,
+  getApiRuntimeInfo,
+  investigationApi,
+  requestFastApiEndpoint,
+} from "@/lib/investigation-api";
+import {
+  parseSpreadsheetBuffer,
+  SAMPLE_SYNTHETIC_CSV,
+  suggestColumnMapping,
+  validateAndDeduplicateImportRows,
+} from "@/lib/complaint-importer";
+import {
+  clearPersistedInvestigationState,
+  INVESTIGATION_STORAGE_KEY,
+  loadPersistedInvestigationState,
+  savePersistedInvestigationState,
+} from "@/lib/investigation-storage";
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}
+
+describe("Centralized investigation data model & separated API layer", () => {
+  it("maintains unique complaint IDs and valid indicator-to-complaint & evidence links", () => {
+    const dataset = createInitialInvestigationDataset();
+    const ids = dataset.complaints.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(10);
+
+    const complaintSet = new Set(ids);
+    const evidenceSet = new Set(dataset.evidence.map((e) => e.id));
+
+    for (const indicator of dataset.indicators) {
+      expect(indicator.sourceComplaintIds.length).toBeGreaterThan(0);
+      for (const cid of indicator.sourceComplaintIds) {
+        expect(complaintSet.has(cid)).toBe(true);
+      }
+      for (const eid of indicator.evidenceIds) {
+        expect(evidenceSet.has(eid)).toBe(true);
+      }
+    }
+  });
+
+  it("extracts UPI, phone, domain, and email indicators without duplicates", () => {
+    const found = extractIndicatorsFromText({
+      narrative:
+        "Victim contacted by +91 98400 11223 to pay demo.sender@upi.invalid via portal-review.example.net and analyst@example.invalid.",
+      upiId: "demo.sender@upi.invalid",
+    });
+    const values = found.map((item) => item.value.toLowerCase());
+    expect(values.filter((v) => v === "demo.sender@upi.invalid")).toHaveLength(1);
+    expect(
+      found.some((item) => item.nodeType === "Phone" && item.value === "+91 98400 11223"),
+    ).toBe(true);
+    expect(
+      found.some(
+        (item) => item.nodeType === "Domain/URL" && item.value === "portal-review.example.net",
+      ),
+    ).toBe(true);
+    expect(
+      found.some((item) => item.nodeType === "Email" && item.value === "analyst@example.invalid"),
+    ).toBe(true);
+  });
+
+  it("validates complaint drafts and reports validation and simulated service errors", async () => {
+    const missingResult = await investigationApi.validateComplaintDraft({
+      district: "Chennai",
+      category: "Investment fraud",
+      lossNumeric: 50000,
+      narrative: "too short",
+    });
+    expect(missingResult.ok).toBe(false);
+
+    const badExt = await investigationApi.validateComplaintDraft({
+      district: "Chennai",
+      category: "Investment fraud",
+      lossNumeric: 50000,
+      narrative: "Valid synthetic complaint narrative with enough detail.",
+      sourceFileName: "payload.exe",
+    });
+    expect(badExt.ok).toBe(false);
+
+    const simError = await investigationApi.validateComplaintDraft({
+      district: "Chennai",
+      category: "Investment fraud",
+      lossNumeric: 50000,
+      narrative: "Valid synthetic complaint narrative with enough detail.",
+      simulateError: true,
+    });
+    expect(simError.ok).toBe(false);
+
+    const okResult = await investigationApi.validateComplaintDraft({
+      district: "Madurai",
+      category: "Investment approach",
+      lossNumeric: 275000,
+      narrative:
+        "Synthetic victim sent funds to demo.sender@upi.invalid after visiting portal-review.example.net.",
+    });
+    expect(okResult.ok).toBe(true);
+    expect(okResult.sourceMode).toBe("SYNTHETIC_DEMO");
+    if (okResult.ok) {
+      expect(okResult.data.extractedPreview.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("returns simulated provenance across website, correlation, risk, and enriched report APIs", async () => {
+    const dataset = createInitialInvestigationDataset();
+    const sample = dataset.complaints[0];
+    expect(sample).toBeDefined();
+    if (!sample) return;
+
+    const webErr = await investigationApi.runWebsiteInvestigation("https://example.net", true);
+    expect(webErr.ok).toBe(false);
+
+    const webOk = await investigationApi.runWebsiteInvestigation(
+      "https://portal-review.example.net",
+    );
+    expect(webOk.ok).toBe(true);
+    if (webOk.ok) {
+      expect(webOk.data.findingOrigin).toBe("Simulated — Unverified");
+    }
+
+    const corr = await investigationApi.runIntelligenceCorrelation(sample, dataset.indicators);
+    expect(corr.ok).toBe(true);
+    if (corr.ok) {
+      expect(corr.data.complaintId).toBe(sample.id);
+    }
+
+    const risk = await investigationApi.computeRiskScore(
+      sample,
+      dataset.indicators,
+      dataset.evidence,
+    );
+    expect(risk.ok).toBe(true);
+    if (risk.ok) {
+      expect(risk.data.compositeScore).toBeGreaterThan(0);
+      expect(risk.data.compositeScore).toBeLessThanOrEqual(100);
+    }
+
+    const report = await investigationApi.generateInvestigationReport({
+      complaint: sample,
+      reportType: "Investigation report",
+      indicators: dataset.indicators.filter((i) => i.sourceComplaintIds.includes(sample.id)),
+      evidence: dataset.evidence.filter((e) => e.complaintIds.includes(sample.id)),
+      relatedComplaintIds: corr.ok ? corr.data.relatedComplaintIds : [],
+      regionalSummary: "Demo regional check",
+      graphSummary: {
+        fraudNetworkSummary: "5 edges linking shared UPI hub",
+        behaviouralSimilaritySummary: "CL-103 ↔ CL-117 (score 87/100)",
+        intelligenceNetworkSummary: "State & Inter-State simulated PSI tier",
+      },
+    });
+    expect(report.ok).toBe(true);
+    if (report.ok) {
+      expect(report.data.content).toContain(SYNTHETIC_DEMO_BANNER);
+      expect(report.data.content).toContain(sample.id);
+      expect(report.data.content).toContain("GRAPH RELATIONSHIP SUMMARY");
+      expect(report.data.content).toContain("INVESTIGATION LIMITATIONS");
+      expect(report.data.content).toContain("No live NCRP or police database connectivity");
+    }
+  });
+
+  it("distinguishes explicit Mock Synthetic mode vs configured VITE_API_BASE_URL FastAPI mode", async () => {
+    const demoRuntime = getApiRuntimeInfo("");
+    expect(demoRuntime.mode).toBe("SYNTHETIC_DEMO");
+    expect(demoRuntime.isLiveBackend).toBe(false);
+
+    const fastApiRuntime = getApiRuntimeInfo("https://api.cyber-sentinel.local/");
+    expect(fastApiRuntime.mode).toBe("FASTAPI_BACKEND");
+    expect(fastApiRuntime.apiBaseUrl).toBe("https://api.cyber-sentinel.local");
+    expect(fastApiRuntime.isLiveBackend).toBe(true);
+
+    const blockedCall = await requestFastApiEndpoint("/api/v1/complaints", { method: "GET" }, "");
+    expect(blockedCall.ok).toBe(false);
+    expect(blockedCall.sourceMode).toBe("SYNTHETIC_DEMO");
+  });
+});
+
+describe("CSV & XLSX synthetic complaint import parser, mapping, validation & duplicate detection", () => {
+  it("parses CSV files, maps columns, separates valid/duplicate/invalid rows accurately", () => {
+    const dataset = createInitialInvestigationDataset();
+    const buffer = new TextEncoder().encode(SAMPLE_SYNTHETIC_CSV).buffer;
+    const parsed = parseSpreadsheetBuffer("synthetic-demo-complaints.csv", buffer);
+
+    expect(parsed.fileFormat).toBe("csv");
+    expect(parsed.rows).toHaveLength(4);
+
+    const mapping = suggestColumnMapping(parsed.headers);
+    expect(mapping.district).toBe("ReportingDistrict");
+    expect(mapping.category).toBe("ScamCategory");
+    expect(mapping.lossNumeric).toBe("LossINR");
+    expect(mapping.narrative).toBe("CaseSummary");
+
+    const preview = validateAndDeduplicateImportRows({
+      rows: parsed.rows,
+      mapping,
+      existingComplaints: dataset.complaints,
+      fileName: parsed.fileName,
+    });
+
+    expect(preview.totalRows).toBe(4);
+    expect(preview.validCount).toBe(2);
+    expect(preview.duplicateCount).toBe(1);
+    expect(preview.invalidCount).toBe(1);
+    expect(preview.validDrafts.map((d) => d.requestedId)).toEqual(["DEMO-CC-0495", "DEMO-CC-0496"]);
+  });
+
+  it("parses real binary XLSX workbooks and detects intra-file duplicates", () => {
+    const dataset = createInitialInvestigationDataset();
+    const sheetData = [
+      ["Ref", "District", "Category", "Amount", "Details", "UPI"],
+      [
+        "DEMO-CC-0497",
+        "Chennai",
+        "Investment scam",
+        "125000",
+        "Fictional XLSX complaint row describing unverified UPI transfer.",
+        "demo.sender@upi.invalid",
+      ],
+      [
+        "DEMO-CC-0497",
+        "Chennai",
+        "Investment scam",
+        "125000",
+        "Duplicate Ref inside the same XLSX workbook.",
+        "demo.sender@upi.invalid",
+      ],
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Complaints");
+    const uint8 = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+
+    const parsed = parseSpreadsheetBuffer("batch-upload.xlsx", uint8);
+    expect(parsed.fileFormat).toBe("xlsx");
+    expect(parsed.sheetName).toBe("Complaints");
+    expect(parsed.rows).toHaveLength(2);
+
+    const mapping = suggestColumnMapping(parsed.headers);
+    const preview = validateAndDeduplicateImportRows({
+      rows: parsed.rows,
+      mapping,
+      existingComplaints: dataset.complaints,
+      fileName: parsed.fileName,
+    });
+
+    expect(preview.validCount).toBe(1);
+    expect(preview.duplicateCount).toBe(1);
+    expect(preview.invalidCount).toBe(0);
+  });
+});
+
+describe("Local demonstration persistence layer (localStorage)", () => {
+  it("saves, reloads, deduplicates, strips forbidden PII keys, and clears state cleanly", () => {
+    const storage = createMemoryStorage();
+    const dataset = createInitialInvestigationDataset();
+
+    // Inject duplicate complaint and a forbidden PII key to verify sanitizer
+    const dirtyDataset = {
+      ...dataset,
+      complaints: [
+        {
+          ...dataset.complaints[0]!,
+          ...({ victimName: "ShouldBeStripped", aadhaar: "0000-0000-0000" } as Record<
+            string,
+            unknown
+          >),
+        },
+        dataset.complaints[0]!, // duplicate ID
+        ...dataset.complaints.slice(1),
+      ],
+    };
+
+    const saveRes = savePersistedInvestigationState(
+      {
+        dataset: dirtyDataset,
+        activeComplaintId: "DEMO-CC-0482",
+        activeIndicatorId: "ind-phone-01",
+      },
+      storage,
+    );
+    expect(saveRes.ok).toBe(true);
+
+    const rawStored = storage.getItem(INVESTIGATION_STORAGE_KEY) ?? "";
+    expect(rawStored).not.toContain("ShouldBeStripped");
+    expect(rawStored).not.toContain("0000-0000-0000");
+
+    const loaded = loadPersistedInvestigationState(storage);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.activeComplaintId).toBe("DEMO-CC-0482");
+    expect(loaded?.activeIndicatorId).toBe("ind-phone-01");
+    expect(loaded?.dataset.complaints).toHaveLength(dataset.complaints.length);
+
+    expect(normalizeVerificationStatus("Simulated · Unverified")).toBe("Simulated — Unverified");
+    expect(normalizeVerificationStatus("Pending Officer Review")).toBe("Pending Officer Review");
+    expect(normalizeVerificationStatus("Needs Review")).toBe("Needs Review");
+    expect(normalizeVerificationStatus("Rejected")).toBe("Rejected");
+
+    expect(clearPersistedInvestigationState(storage)).toBe(true);
+    expect(loadPersistedInvestigationState(storage)).toBeNull();
+  });
+});

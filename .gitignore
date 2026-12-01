@@ -30,3 +30,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python / FastAPI backend
+backend/.venv/
+backend/.env
+backend/.pytest_cache/
+**/__pycache__/
+*.py[cod]
+

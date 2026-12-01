@@ -21,7 +21,8 @@ describe("App routing", () => {
 
     it(`matches the ${screen.title} screen`, () => {
       const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-      const path = screen.id === "complaint-details" ? "/complaint-details/DEMO-CC-0481" : `/${screen.id}`;
+      const path =
+        screen.id === "complaint-details" ? "/complaint-details/DEMO-CC-0481" : `/${screen.id}`;
       const matches = router.matchRoutes(path);
 
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);

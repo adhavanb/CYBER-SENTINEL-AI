@@ -6,7 +6,9 @@ export const Route = createFileRoute("/complaint-details/$id")({
   head: ({ params }) => {
     const screen = getScreenDefinition("complaint-details");
     const title = `${screen?.title ?? "Complaint Details"} · ${params.id} | Cyber Sentinel AI`;
-    const description = screen?.description ?? "Review a fictional cybercrime complaint and linked sample indicators.";
+    const description =
+      screen?.description ??
+      "Review a fictional cybercrime complaint and linked sample indicators.";
     return {
       meta: [
         { title },

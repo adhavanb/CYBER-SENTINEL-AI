@@ -91,14 +91,26 @@ import { DashboardScreen } from "@/components/cyber-sentinel/dashboard";
 import { InteractiveNetwork } from "@/components/cyber-sentinel/interactive-network";
 import { BehaviouralSimilarityGraph } from "@/components/cyber-sentinel/behavioural-similarity-graph";
 import { IntelligenceNetworkGraph } from "@/components/cyber-sentinel/intelligence-network-graph";
+import { useInvestigation } from "@/components/cyber-sentinel/investigation-context";
+import { SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
 import {
-  auditRecords,
-  complaints,
+  UnifiedAuditLogsScreen,
+  UnifiedComplaintDetailsScreen,
+  UnifiedComplaintManagementScreen,
+  UnifiedEvidenceManagementScreen,
+  UnifiedExtractedIndicatorsScreen,
+  UnifiedIndicatorDetailsScreen,
+  UnifiedInvestigationWorkspaceScreen,
+  UnifiedPaymentAnalysisScreen,
+  UnifiedReportsScreen,
+  UnifiedRiskAnalysisScreen,
+  UnifiedUploadComplaintsScreen,
+  UnifiedWebsiteInvestigationScreen,
+} from "@/components/cyber-sentinel/workflow-screens";
+import {
   demoNotice,
   districtStats,
-  evidenceRecords,
   getScreenDefinition,
-  indicators,
   monitoringRecords,
   officers,
   screenDefinitions,
@@ -483,913 +495,71 @@ function DataTableScreen({
 }
 
 function ComplaintManagement() {
-  const screen = getScreenDefinition("complaints");
-  if (!screen) return null;
-  const data = rowsFrom(complaints);
-  return (
-    <DataTableScreen
-      screen={screen}
-      rows={data}
-      filterKey="status"
-      columns={[
-        { key: "id", label: "Complaint ID" },
-        { key: "date", label: "Date" },
-        { key: "district", label: "District" },
-        { key: "category", label: "Category" },
-        { key: "loss", label: "Financial loss" },
-        { key: "status", label: "Status" },
-        { key: "priority", label: "Priority" },
-        { key: "assignedTo", label: "Assigned officer" },
-      ]}
-      metrics={[
-        { label: "Total complaints", value: "1,284", icon: FileText },
-        { label: "New complaints", value: "48", icon: BellRing },
-        { label: "Under investigation", value: "212", icon: Search },
-        { label: "Closed this month", value: "186", icon: CheckCircle2 },
-      ]}
-    />
-  );
+  return <UnifiedComplaintManagementScreen />;
 }
 
 export function ComplaintDetailsScreen({ complaintId }: { complaintId?: string }) {
-  const screen = getScreenDefinition("complaint-details");
-  const complaint = complaints.find((item) => item.id === complaintId) ?? complaints[0];
-  if (!screen || !complaint) return null;
-  const relatedIndicators = indicators.filter((item) => item.source === complaint.id);
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => toast.info("Case note panel opened in this demo.")}
-            >
-              <FileCheck2 /> Add note
-            </Button>
-            <Button onClick={() => toast.info("Draft report prepared for review.")}>
-              <FileOutput /> Create report
-            </Button>
-          </>
-        }
-      />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(290px,0.8fr)]">
-        <div className="min-w-0 space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader className="flex flex-row items-start justify-between space-y-0">
-              <div>
-                <p className="text-xs text-muted-foreground">Complaint ID</p>
-                <CardTitle className="mt-1 text-lg">{complaint.id}</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Received {complaint.date} · {complaint.district}
-                </p>
-              </div>
-              <StatusBadge label={complaint.status} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-3">
-              {[
-                { label: "Category", value: complaint.category },
-                { label: "Reported financial loss", value: complaint.loss },
-                { label: "Priority", value: complaint.priority },
-              ].map((item) => (
-                <div key={item.label} className="rounded-sm border p-3">
-                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 text-sm font-medium">{item.value}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Complaint overview</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {[
-                  { label: "Reporting district", value: complaint.district },
-                  { label: "Assigned officer", value: complaint.assignedTo },
-                  { label: "Received date", value: complaint.date },
-                  { label: "Intake channel", value: "Demo portal entry" },
-                ].map((item) => (
-                  <div key={item.label} className="border-b pb-2">
-                    <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                    <p className="mt-1 text-sm font-medium">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-sm border bg-muted/30 p-3">
-                <p className="text-xs font-semibold">Summary</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  A fictional complainant reports an online {complaint.category.toLowerCase()}{" "}
-                  approach. The amount, date, and references are illustrative and must be
-                  independently verified.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Extracted indicators</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Demo references associated with this complaint.
-              </p>
-            </CardHeader>
-            <CardContent>
-              {relatedIndicators.length ? (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Value</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Risk</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {relatedIndicators.map((item) => (
-                        <TableRow key={item.value}>
-                          <TableCell className="font-medium">{item.value}</TableCell>
-                          <TableCell>{item.type}</TableCell>
-                          <TableCell>
-                            <StatusBadge label={item.status} />
-                          </TableCell>
-                          <TableCell>
-                            <StatusBadge label={item.risk} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No sample indicators are linked to this complaint.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-        <aside className="min-w-0 space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Victim information</CardTitle>
-              <p className="text-xs text-muted-foreground">Privacy-safe demo view</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div>
-                <p className="text-[11px] text-muted-foreground">Name</p>
-                <p className="mt-1 text-sm font-medium">Withheld in prototype</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Contact details</p>
-                <p className="mt-1 text-sm font-medium">Not included</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">District</p>
-                <p className="mt-1 text-sm font-medium">{complaint.district}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Investigation timeline</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                { time: "28 Nov · 10:42", event: "Evidence record linked", detail: "EVD-DEMO-142" },
-                {
-                  time: "28 Nov · 10:15",
-                  event: "Indicators extracted",
-                  detail: `${relatedIndicators.length} sample references`,
-                },
-                {
-                  time: "28 Nov · 09:50",
-                  event: "Complaint reviewed",
-                  detail: complaint.assignedTo,
-                },
-              ].map((item) => (
-                <div key={item.event} className="flex gap-3">
-                  <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
-                  <div>
-                    <p className="text-xs font-medium">{item.event}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {item.time} · {item.detail}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <NoteBanner>{demoNotice}</NoteBanner>
-        </aside>
-      </div>
-    </div>
-  );
+  return <UnifiedComplaintDetailsScreen {...(complaintId ? { complaintId } : {})} />;
 }
 
 function UploadComplaints() {
-  const screen = getScreenDefinition("upload-complaints");
-  const [file, setFile] = useState<File | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [validated, setValidated] = useState(false);
-  if (!screen) return null;
-  const acceptFile = (candidate: File | undefined) => {
-    if (!candidate) return;
-    setFile(candidate);
-    setProgress(0);
-    setValidated(false);
-  };
-  const validate = () => {
-    if (!file) {
-      toast.error("Choose a CSV or Excel file first.");
-      return;
-    }
-    setProgress(18);
-    setValidated(false);
-    window.setTimeout(() => setProgress(64), 180);
-    window.setTimeout(() => {
-      setProgress(100);
-      setValidated(true);
-      toast.success("File checked in demo mode. No records were imported.");
-    }, 560);
-  };
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => toast.info("Downloadable CSV template is ready for the demo.")}
-          >
-            <ArrowDownToLine /> Download template
-          </Button>
-        }
-      />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.8fr)]">
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">Upload complaint file</CardTitle>
-            <p className="text-sm text-muted-foreground">CSV or Excel · Maximum 10 MB</p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <label
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                acceptFile(event.dataTransfer.files.item(0) ?? undefined);
-              }}
-              className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed bg-muted/30 px-4 text-center transition-colors hover:bg-muted/60"
-            >
-              <Upload className="size-8 text-primary" />
-              <span className="mt-3 text-sm font-semibold">Drop a complaint file here</span>
-              <span className="mt-1 text-xs text-muted-foreground">
-                or browse your device · CSV, XLSX, XLS
-              </span>
-              <input
-                type="file"
-                accept=".csv,.xlsx,.xls"
-                className="sr-only"
-                onChange={(event) => acceptFile(event.currentTarget.files?.item(0) ?? undefined)}
-                aria-label="Choose complaint file"
-              />
-            </label>
-            {file && (
-              <div className="rounded-md border p-3">
-                <div className="flex items-center gap-3">
-                  <FileText className="size-5 text-primary" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {(file.size / 1024).toFixed(1)} KB ·{" "}
-                      {file.type || "File type detected by extension"}
-                    </p>
-                  </div>
-                  <StatusBadge
-                    label={validated ? "Validated" : progress > 0 ? "Validating" : "Selected"}
-                  />
-                </div>
-                {progress > 0 && (
-                  <Progress
-                    value={progress}
-                    className="mt-3 h-2"
-                    aria-label="Upload validation progress"
-                  />
-                )}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={validate} disabled={!file}>
-                <Check /> Validate file
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setFile(null);
-                  setValidated(false);
-                  setProgress(0);
-                }}
-              >
-                Clear selection
-              </Button>
-            </div>
-            <NoteBanner tone="warning">
-              This frontend preview validates the selected file name and displays sample rows only.
-              It does not read or import file contents.
-            </NoteBanner>
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">Validation summary</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Review before any future import workflow.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              { label: "File type", value: file ? "Accepted for demo" : "Waiting for file" },
-              {
-                label: "File size",
-                value: file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "—",
-              },
-              {
-                label: "Required columns",
-                value: validated ? "7 of 7 present (sample)" : "Not checked",
-              },
-              { label: "Records ready", value: validated ? "12 sample rows" : "—" },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="flex justify-between gap-3 border-b pb-2 text-sm last:border-b-0"
-              >
-                <span className="text-muted-foreground">{item.label}</span>
-                <span className="text-right font-medium">{item.value}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-      <Card className="rounded-md shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">Sample complaint preview</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Fictional rows shown to demonstrate the review step.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Complaint ID</TableHead>
-                  <TableHead>District</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Loss</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {complaints.slice(0, 4).map((complaint) => (
-                  <TableRow key={complaint.id}>
-                    <TableCell className="font-medium">{complaint.id}</TableCell>
-                    <TableCell>{complaint.district}</TableCell>
-                    <TableCell>{complaint.category}</TableCell>
-                    <TableCell>{complaint.loss}</TableCell>
-                    <TableCell>
-                      <StatusBadge label={complaint.status} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+  return <UnifiedUploadComplaintsScreen />;
 }
 
 function InvestigationWorkspace() {
-  const screen = getScreenDefinition("investigation-workspace");
-  const [tab, setTab] = useState("overview");
-  if (!screen) return null;
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => toast.success("Case note saved in this session.")}
-            >
-              <FileCheck2 /> Add case note
-            </Button>
-            <Button onClick={() => toast.info("Investigation report draft opened.")}>
-              <FileOutput /> Create report
-            </Button>
-          </>
-        }
-      />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
-        <div className="space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardContent className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Active investigation</p>
-                  <h2 className="mt-1 text-lg font-bold">DEMO-CC-0481</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Investment approach · Chennai · Reported 28 Nov 2026
-                  </p>
-                </div>
-                <StatusBadge label="Under investigation" />
-              </div>
-              <Separator className="my-4" />
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Assigned officer</p>
-                  <p className="mt-1 text-sm font-medium">Demo Officer A</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Reported loss</p>
-                  <p className="mt-1 text-sm font-medium">₹4,80,000</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Priority</p>
-                  <StatusBadge label="High" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="w-full justify-start overflow-x-auto">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="timeline">Timeline</TabsTrigger>
-              <TabsTrigger value="evidence">Evidence</TabsTrigger>
-              <TabsTrigger value="indicators">Indicators</TabsTrigger>
-            </TabsList>
-            <TabsContent value="overview">
-              <Card className="rounded-md shadow-none">
-                <CardHeader>
-                  <CardTitle className="text-sm">Case summary</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm leading-6 text-muted-foreground">
-                  <p>
-                    A fictional complainant reports being approached through a simulated investment
-                    portal. The complaint contains a demo URL and an unverified payment reference.
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-sm border p-3">
-                      <p className="font-semibold text-foreground">Current assessment</p>
-                      <p className="mt-1 text-xs">
-                        Preserve provided materials and verify independently through authorized
-                        channels.
-                      </p>
-                    </div>
-                    <div className="rounded-sm border p-3">
-                      <p className="font-semibold text-foreground">Next action</p>
-                      <p className="mt-1 text-xs">
-                        Review the submitted website capture and request supporting transaction
-                        records.
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-            <TabsContent value="timeline">
-              <Card className="rounded-md shadow-none">
-                <CardHeader>
-                  <CardTitle className="text-sm">Investigation timeline</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {[
-                    {
-                      time: "28 Nov · 10:42",
-                      event: "Web capture preserved",
-                      detail: "EVD-DEMO-142 · Integrity verified",
-                    },
-                    {
-                      time: "28 Nov · 10:15",
-                      event: "Indicator extraction completed",
-                      detail: "4 fictional references found",
-                    },
-                    { time: "28 Nov · 09:50", event: "Case assigned", detail: "Demo Officer A" },
-                  ].map((item) => (
-                    <div key={item.time} className="flex gap-3">
-                      <div className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
-                      <div>
-                        <p className="text-sm font-medium">{item.event}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.time} · {item.detail}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </TabsContent>
-            <TabsContent value="evidence">
-              <DataTableScreen
-                screen={getScreenDefinition("evidence-management") ?? screen}
-                rows={rowsFrom(evidenceRecords.slice(0, 2))}
-                columns={[
-                  { key: "id", label: "Evidence ID" },
-                  { key: "type", label: "Type" },
-                  { key: "status", label: "Status" },
-                  { key: "collected", label: "Collected" },
-                ]}
-              />
-            </TabsContent>
-            <TabsContent value="indicators">
-              <DataTableScreen
-                screen={getScreenDefinition("extracted-indicators") ?? screen}
-                rows={rowsFrom(indicators.slice(0, 4))}
-                columns={[
-                  { key: "value", label: "Indicator" },
-                  { key: "type", label: "Type" },
-                  { key: "risk", label: "Risk" },
-                  { key: "status", label: "Status" },
-                ]}
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
-        <aside className="space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Investigation progress</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                { name: "Complaint review", state: "Complete" },
-                { name: "Indicator extraction", state: "Complete" },
-                { name: "Evidence verification", state: "In progress" },
-                { name: "Report preparation", state: "Pending" },
-              ].map((step, index) => (
-                <div key={step.name} className="flex items-center gap-3">
-                  <span
-                    className={`grid size-7 place-items-center rounded-full text-xs font-semibold ${step.state === "Complete" ? "bg-success/10 text-success" : step.state === "In progress" ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground"}`}
-                  >
-                    {step.state === "Complete" ? <Check className="size-4" /> : index + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium">{step.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{step.state}</p>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Suggested actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => toast.info("Website review opened.")}
-              >
-                <Globe /> Review website
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => toast.info("Evidence checklist opened.")}
-              >
-                <FileCheck2 /> Verify evidence
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => toast.info("A draft request was prepared for review.")}
-              >
-                <Send /> Prepare information request
-              </Button>
-            </CardContent>
-          </Card>
-        </aside>
-      </div>
-    </div>
-  );
+  return <UnifiedInvestigationWorkspaceScreen />;
 }
 
 function ExtractedIndicators() {
-  const screen = getScreenDefinition("extracted-indicators");
-  if (!screen) return null;
-  return (
-    <DataTableScreen
-      screen={screen}
-      rows={rowsFrom(indicators)}
-      columns={[
-        { key: "value", label: "Indicator" },
-        { key: "type", label: "Type" },
-        { key: "source", label: "Source complaint" },
-        { key: "status", label: "Status" },
-        { key: "risk", label: "Risk" },
-      ]}
-      filterKey="type"
-      metrics={[
-        { label: "Total indicators", value: "248", icon: Fingerprint },
-        { label: "Domains & URLs", value: "86", icon: Globe },
-        { label: "Payment references", value: "38", icon: FileText },
-        { label: "Awaiting review", value: "41", icon: Clock3 },
-      ]}
-      action={{
-        label: "Indicator details",
-        onClick: () => toast.info("Select an indicator row to inspect its details."),
-      }}
-    />
-  );
+  return <UnifiedExtractedIndicatorsScreen />;
 }
 
 function IndicatorDetails() {
-  const screen = getScreenDefinition("indicator-details");
-  if (!screen) return null;
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <Button asChild variant="outline">
-            <Link to="/$screen" params={{ screen: "extracted-indicators" }}>
-              <ArrowLeft /> Back to indicators
-            </Link>
-          </Button>
-        }
-      />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(290px,0.8fr)]">
-        <div className="space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader className="flex flex-row items-start justify-between space-y-0">
-              <div>
-                <p className="text-xs text-muted-foreground">Indicator value</p>
-                <CardTitle className="mt-2 break-all text-lg">portal-review.example.net</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  IND-DEMO-062 · Domain · First seen 28 Nov 2026
-                </p>
-              </div>
-              <StatusBadge label="Not verified" />
-            </CardHeader>
-            <CardContent>
-              <NoteBanner tone="warning">
-                This is a fictional example domain. The demonstration does not perform live lookups
-                or confirm ownership.
-              </NoteBanner>
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Indicator intelligence</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
-              {[
-                { label: "Type", value: "Domain" },
-                { label: "Source complaint", value: "DEMO-CC-0481" },
-                { label: "Risk indicator", value: "High · provisional" },
-                { label: "Confidence", value: "Medium · 0.68" },
-                { label: "First observed", value: "28 Nov 2026, 09:50" },
-                { label: "Last observed", value: "28 Nov 2026, 10:42" },
-              ].map((item) => (
-                <div key={item.label} className="rounded-sm border p-3">
-                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 text-sm font-medium">{item.value}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Related records</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Link
-                to="/$screen"
-                params={{ screen: "investigation-workspace" }}
-                className="flex items-center justify-between gap-3 rounded-sm border p-3 hover:bg-muted/40"
-              >
-                <span>
-                  <span className="block text-sm font-medium">DEMO-CC-0481</span>
-                  <span className="text-xs text-muted-foreground">
-                    Investment approach · Chennai
-                  </span>
-                </span>
-                <ArrowUpRight className="size-4 text-primary" />
-              </Link>
-              <Link
-                to="/$screen"
-                params={{ screen: "domain-intelligence" }}
-                className="flex items-center justify-between gap-3 rounded-sm border p-3 hover:bg-muted/40"
-              >
-                <span>
-                  <span className="block text-sm font-medium">Domain intelligence review</span>
-                  <span className="text-xs text-muted-foreground">Open demo record</span>
-                </span>
-                <ArrowRight className="size-4 text-primary" />
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
-        <aside className="space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Investigation history</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                {
-                  date: "28 Nov 2026 · 10:42",
-                  title: "Added to case workspace",
-                  desc: "DEMO-CC-0481",
-                },
-                {
-                  date: "28 Nov 2026 · 10:15",
-                  title: "Indicator extracted",
-                  desc: "Automated demo extraction",
-                },
-              ].map((item) => (
-                <div key={item.date} className="border-l-2 border-primary/30 pl-3">
-                  <p className="text-xs font-medium">{item.title}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {item.date} · {item.desc}
-                  </p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Officer action panel</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button
-                className="w-full"
-                onClick={() => toast.success("Indicator marked for officer review.")}
-              >
-                Mark for review
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => toast.info("A note can be added in the case workspace.")}
-              >
-                Add to case note
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => toast.info("The indicator export is ready for the demo.")}
-              >
-                Export details
-              </Button>
-            </CardContent>
-          </Card>
-        </aside>
-      </div>
-    </div>
-  );
+  return <UnifiedIndicatorDetailsScreen />;
 }
 
 function WebsiteInvestigation() {
-  const screen = getScreenDefinition("website-investigation");
-  const [url, setUrl] = useState("");
-  const [submittedUrl, setSubmittedUrl] = useState("");
-  if (!screen) return null;
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmittedUrl(url);
-    toast.success("Demo website review created. No live website was contacted.");
-  };
-  return (
-    <div className="space-y-5">
-      <PageHeading screen={screen} />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
-        <div className="space-y-4">
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Investigation input</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Enter a URL to create a simulated review record.
-              </p>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  type="url"
-                  required
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder="https://example.net"
-                  aria-label="Website URL"
-                />
-                <Button type="submit">
-                  <Search /> Start investigation
-                </Button>
-              </form>
-              {submittedUrl && (
-                <p className="mt-3 break-all text-xs text-muted-foreground">
-                  Review request created for{" "}
-                  <span className="font-medium text-foreground">{submittedUrl}</span>
-                </p>
-              )}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-sm">Investigation status</CardTitle>
-              <StatusBadge label="Demo review complete" />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
-              {[
-                { label: "Requested URL", value: submittedUrl || "portal-review.example.net" },
-                { label: "HTTP status", value: "200 · sample" },
-                { label: "Redirect chain", value: "1 hop · sample" },
-                { label: "SSL certificate", value: "Present · not verified" },
-                { label: "Suspicious forms", value: "2 fields · sample" },
-                { label: "Last reviewed", value: "28 Nov 2026 · 10:42" },
-              ].map((item) => (
-                <div key={item.label} className="rounded-sm border p-3">
-                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 break-all text-sm font-medium">{item.value}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Content analysis</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex gap-3">
-                <AlertTriangle className="size-4 shrink-0 text-warning" />
-                <div>
-                  <p className="font-medium">Urgency language detected</p>
-                  <p className="text-xs text-muted-foreground">
-                    Sample text uses time-sensitive investment claims.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-3">
-                <AlertTriangle className="size-4 shrink-0 text-warning" />
-                <div>
-                  <p className="font-medium">Credential form present</p>
-                  <p className="text-xs text-muted-foreground">
-                    Example finding only; no page was fetched.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        <aside className="space-y-4">
-          <div className="grid min-h-52 place-items-center rounded-md border bg-muted/50 p-6 text-center">
-            <div>
-              <Globe className="mx-auto size-9 text-primary" />
-              <p className="mt-3 text-sm font-semibold">Website preview unavailable</p>
-              <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                Live capture is disabled in this frontend-only demonstration.
-              </p>
-            </div>
-          </div>
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Investigation history</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="border-l-2 border-primary/30 pl-3">
-                <p className="text-xs font-medium">Demo analysis prepared</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  28 Nov 2026 · no live request sent
-                </p>
-              </div>
-              <div className="border-l-2 border-muted pl-3">
-                <p className="text-xs font-medium">Case reference created</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">DEMO-CC-0481</p>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
-      </div>
-    </div>
-  );
+  return <UnifiedWebsiteInvestigationScreen />;
 }
 
 function DomainIntelligence() {
   const screen = getScreenDefinition("domain-intelligence");
-  const [domain, setDomain] = useState("portal-review.example.net");
+  const { activeComplaint } = useInvestigation();
+  const [domain, setDomain] = useState(
+    activeComplaint?.websiteFinding?.domain ?? "portal-review.example.net",
+  );
   const [searched, setSearched] = useState(false);
   if (!screen) return null;
+
+  const activeFinding = activeComplaint?.websiteFinding;
+
+  const exportDomainSummary = () => {
+    const payload = {
+      banner: SYNTHETIC_DEMO_BANNER,
+      complaintId: activeComplaint?.id ?? "DEMO-CC-0481",
+      domain,
+      registrar: activeFinding?.registrar ?? "Sample Registrar Ltd. (Demo)",
+      ipAddress: activeFinding?.ipAddress ?? "192.0.2.41",
+      nameserver: activeFinding?.nameserver ?? "ns1.demo-host.invalid",
+      sslStatus: activeFinding?.sslStatus ?? "Sample only — unverified",
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${domain.replace(/[^a-z0-9.-]/gi, "_")}-domain-summary-demo.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded synthetic domain intelligence summary (JSON).");
+  };
+
   return (
     <div className="space-y-5">
       <PageHeading
         screen={screen}
         action={
-          <Button variant="outline" onClick={() => toast.info("Demo domain summary exported.")}>
+          <Button variant="outline" onClick={exportDomainSummary}>
             <Download /> Export summary
           </Button>
         }
@@ -1419,7 +589,9 @@ function DomainIntelligence() {
       {searched && (
         <p className="text-xs text-muted-foreground">
           Showing local sample context for{" "}
-          <span className="font-medium text-foreground">{domain}</span>; data is not verified.
+          <span className="font-medium text-foreground">{domain}</span> (linked case{" "}
+          <span className="font-semibold text-foreground">{activeComplaint?.id}</span>); data is not
+          verified.
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -1429,16 +601,16 @@ function DomainIntelligence() {
               <CardTitle className="text-sm">Domain overview</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">{domain}</p>
             </div>
-            <StatusBadge label="Not verified" />
+            <StatusBadge label="Simulated — Unverified" />
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             {[
-              { label: "Registrar", value: "Sample Registrar Ltd." },
+              { label: "Registrar", value: activeFinding?.registrar ?? "Sample Registrar Ltd." },
               { label: "Registration date", value: "17 Aug 2026 · sample" },
               { label: "Expiry date", value: "17 Aug 2027 · sample" },
               { label: "Domain age", value: "103 days · sample" },
-              { label: "Hosting provider", value: "Example Hosting Network" },
-              { label: "IP address", value: "192.0.2.41" },
+              { label: "Nameserver", value: activeFinding?.nameserver ?? "ns1.demo-host.invalid" },
+              { label: "IP address", value: activeFinding?.ipAddress ?? "192.0.2.41" },
             ].map((item) => (
               <div key={item.label} className="rounded-sm border p-3">
                 <p className="text-[11px] text-muted-foreground">{item.label}</p>
@@ -1519,155 +691,9 @@ function DomainIntelligence() {
 }
 
 function PaymentAnalysis() {
-  const screen = getScreenDefinition("payment-analysis");
-  if (!screen) return null;
-  const paymentRows = [
-    {
-      type: "UPI reference",
-      value: "demo.sender@upi.invalid",
-      linked: "DEMO-CC-0479",
-      status: "NOT VERIFIED",
-    },
-    {
-      type: "Payment link",
-      value: "paylink-demo.example.net",
-      linked: "DEMO-CC-0475",
-      status: "NOT VERIFIED",
-    },
-    {
-      type: "Bank reference",
-      value: "DEMO-REF-000241",
-      linked: "DEMO-CC-0481",
-      status: "NOT VERIFIED",
-    },
-  ];
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => toast.info("Payment analysis export is ready in demo mode.")}
-          >
-            <Download /> Export analysis
-          </Button>
-        }
-      />
-      <NoteBanner tone="warning">
-        Payment information is unverified demonstration data. Do not treat it as a confirmed
-        account, transaction, or recipient.
-      </NoteBanner>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          label="Payment references"
-          value="38"
-          note="Across demo cases"
-          icon={CreditCard}
-        />
-        <StatTile
-          label="Patterns for review"
-          value="12"
-          note="Provisional indicators"
-          icon={Activity}
-        />
-        <StatTile
-          label="Linked complaints"
-          value="9"
-          note="Fictional sample records"
-          icon={FileText}
-        />
-        <StatTile
-          label="Highest indicator score"
-          value="78 / 100"
-          note="Not a finding of guilt"
-          icon={ShieldAlert}
-        />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.8fr)]">
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Payment references</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              All entries below are clearly unverified sample strings.
-            </p>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Reference type</TableHead>
-                    <TableHead>Sample value</TableHead>
-                    <TableHead>Complaint</TableHead>
-                    <TableHead>Verification</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paymentRows.map((row) => (
-                    <TableRow key={row.type}>
-                      <TableCell className="font-medium">{row.type}</TableCell>
-                      <TableCell className="break-all">{row.value}</TableCell>
-                      <TableCell>{row.linked}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="border-warning/30 bg-warning/10 text-warning"
-                        >
-                          {row.status}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Provisional risk indicators</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Indicators inform review only; they do not prove fraud.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {[
-              { label: "Repeated payment prompt", value: 76 },
-              { label: "Short-lived demo link", value: 64 },
-              { label: "Multiple case references", value: 58 },
-            ].map((item) => (
-              <div key={item.label}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span>{item.label}</span>
-                  <span className="font-medium">{item.value}%</span>
-                </div>
-                <Progress value={item.value} className="h-2" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-      <Card className="rounded-md shadow-none">
-        <CardHeader>
-          <CardTitle className="text-sm">Payment gateway details</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
-          {[
-            { label: "Gateway", value: "Unknown · not verified" },
-            { label: "QR code", value: "No image attached" },
-            { label: "Bank account", value: "Not provided in demo" },
-          ].map((item) => (
-            <div key={item.label} className="rounded-sm border p-3">
-              <p className="text-xs text-muted-foreground">{item.label}</p>
-              <p className="mt-1 text-sm font-medium">{item.value}</p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  );
+  return <UnifiedPaymentAnalysisScreen />;
 }
+
 function FraudNetwork() {
   return <InteractiveNetwork />;
 }
@@ -1677,157 +703,11 @@ function CampaignSimilarity() {
 }
 
 function RiskAnalysis() {
-  const screen = getScreenDefinition("risk-analysis");
-  if (!screen) return null;
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => toast.info("Risk review report prepared for the demo.")}
-          >
-            <FileOutput /> Create report
-          </Button>
-        }
-      />
-      <NoteBanner tone="warning">
-        Scores are provisional investigative indicators, not proof of criminal activity. Verify each
-        finding independently before taking action.
-      </NoteBanner>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Website risk" value="78 / 100" note="High · provisional" icon={Globe} />
-        <StatTile
-          label="Payment risk"
-          value="71 / 100"
-          note="Medium confidence"
-          icon={CreditCard}
-        />
-        <StatTile
-          label="Confidence level"
-          value="68%"
-          note="Based on sample records"
-          icon={Activity}
-        />
-        <StatTile
-          label="Risk category"
-          value="Elevated"
-          note="Officer review advised"
-          icon={ShieldAlert}
-        />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Risk factor breakdown</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {[
-              { label: "Urgency language", value: 82, severity: "High" },
-              { label: "Unverified payment reference", value: 71, severity: "Medium" },
-              { label: "Credential collection form", value: 65, severity: "Medium" },
-              { label: "Domain age signal", value: 38, severity: "Low" },
-            ].map((item) => (
-              <div key={item.label}>
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <span>{item.label}</span>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge label={item.severity} />
-                    <span className="font-semibold">{item.value}</span>
-                  </div>
-                </div>
-                <Progress value={item.value} className="h-2" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Evidence supporting each indicator</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              {
-                finding: "Urgency language",
-                source: "Web capture · EVD-DEMO-142",
-                confidence: "Medium",
-              },
-              {
-                finding: "Payment prompt referenced",
-                source: "Complaint · DEMO-CC-0481",
-                confidence: "Medium",
-              },
-              {
-                finding: "Credential form sample",
-                source: "Website review · demo only",
-                confidence: "Low",
-              },
-            ].map((item) => (
-              <div
-                key={item.finding}
-                className="flex items-start justify-between gap-3 rounded-sm border p-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{item.finding}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{item.source}</p>
-                </div>
-                <StatusBadge label={`${item.confidence} confidence`} />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-      <Card className="rounded-md shadow-none">
-        <CardHeader>
-          <CardTitle className="text-sm">Risk explanation</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm leading-6 text-muted-foreground">
-          <p>
-            The sample score combines fictional signals such as urgent claims, an unverified payment
-            reference, and form presence. It does not account for every benign explanation and must
-            not be used as a standalone decision.
-          </p>
-          <Button asChild variant="link" className="mt-2 h-auto px-0">
-            <Link to="/$screen" params={{ screen: "evidence-management" }}>
-              Review supporting evidence <ArrowRight />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  );
+  return <UnifiedRiskAnalysisScreen />;
 }
 
 function EvidenceManagement() {
-  const screen = getScreenDefinition("evidence-management");
-  if (!screen) return null;
-  return (
-    <DataTableScreen
-      screen={screen}
-      rows={rowsFrom(evidenceRecords)}
-      filterKey="status"
-      columns={[
-        { key: "id", label: "Evidence ID" },
-        { key: "type", label: "Evidence type" },
-        { key: "complaint", label: "Related complaint" },
-        { key: "collected", label: "Collected" },
-        { key: "hash", label: "SHA-256 hash" },
-        { key: "status", label: "Status" },
-        { key: "officer", label: "Officer" },
-      ]}
-      metrics={[
-        { label: "Evidence items", value: "142", icon: FileCheck2 },
-        { label: "Integrity verified", value: "67", icon: BadgeCheck },
-        { label: "Pending review", value: "21", icon: Clock3 },
-        { label: "Collection events", value: "98", icon: Activity },
-      ]}
-      action={{
-        label: "Register evidence",
-        onClick: () => toast.info("Evidence intake form opened in demo mode."),
-      }}
-    />
-  );
+  return <UnifiedEvidenceManagementScreen />;
 }
 
 function MonitoringAlerts() {
@@ -1909,207 +789,11 @@ function IntelligenceSharing() {
 }
 
 function ReportsScreen() {
-  const screen = getScreenDefinition("reports");
-  const [reportType, setReportType] = useState("Investigation report");
-  const [complaintId, setComplaintId] = useState("DEMO-CC-0481");
-  const [draftReady, setDraftReady] = useState(false);
-  if (!screen) return null;
-  const reportText = `${reportType}\n\nCase reference: ${complaintId}\nPrepared in: Cyber Sentinel AI demonstration prototype\n\nSummary\nThis fictional report summarizes a sample cybercrime investigation record. All details are demonstration-only and require independent verification.\n\nEvidence summary\n- EVD-DEMO-142 · Web capture · integrity verified in demo\n- IND-DEMO-062 · Domain indicator · not verified\n\nOfficer review\nPrepared for officer review. No legal conclusion is made.`;
-  const downloadWord = async () => {
-    const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import("docx");
-    const documentFile = new Document({
-      sections: [
-        {
-          children: [
-            new Paragraph({ text: reportType, heading: HeadingLevel.TITLE }),
-            new Paragraph({
-              children: [new TextRun({ text: `Case reference: ${complaintId}`, bold: true })],
-            }),
-            ...reportText
-              .split("\n")
-              .slice(2)
-              .filter(Boolean)
-              .map((line) => new Paragraph({ text: line })),
-          ],
-        },
-      ],
-    });
-    const blob = await Packer.toBlob(documentFile);
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${complaintId}-draft-report.docx`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    toast.success("Draft Word document downloaded.");
-  };
-  return (
-    <div className="space-y-5">
-      <PageHeading
-        screen={screen}
-        action={
-          <>
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer /> Print / Save PDF
-            </Button>
-            <Button onClick={() => void downloadWord()}>
-              <FileDown /> Download DOCX
-            </Button>
-          </>
-        }
-      />
-      <div className="grid gap-4 xl:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.4fr)]">
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Report selection</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Choose a fictional case and preview the draft.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="report-type">Report type</Label>
-              <Select value={reportType} onValueChange={setReportType}>
-                <SelectTrigger id="report-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Investigation report">Investigation report</SelectItem>
-                  <SelectItem value="Website analysis report">Website analysis report</SelectItem>
-                  <SelectItem value="Payment analysis report">Payment analysis report</SelectItem>
-                  <SelectItem value="Evidence summary">Evidence summary</SelectItem>
-                  <SelectItem value="Draft notice">Draft notice</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="report-complaint">Complaint reference</Label>
-              <Select value={complaintId} onValueChange={setComplaintId}>
-                <SelectTrigger id="report-complaint">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {complaints.slice(0, 6).map((complaint) => (
-                    <SelectItem key={complaint.id} value={complaint.id}>
-                      {complaint.id}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button
-              className="w-full"
-              onClick={() => {
-                setDraftReady(true);
-                toast.success("Draft report generated for review.");
-              }}
-            >
-              <FileOutput /> Generate draft
-            </Button>
-            <Separator />
-            <div className="space-y-2">
-              <p className="text-xs font-semibold">Included sections</p>
-              {[
-                "Investigation summary",
-                "Website analysis",
-                "Payment references",
-                "Evidence summary",
-                "Officer review",
-              ].map((section) => (
-                <div
-                  key={section}
-                  className="flex items-center gap-2 text-xs text-muted-foreground"
-                >
-                  <CheckCircle2 className="size-3.5 text-success" />
-                  {section}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-        <Card id="report-preview" className="rounded-md shadow-none">
-          <CardHeader className="flex flex-row items-start justify-between space-y-0">
-            <div>
-              <CardTitle className="text-sm">
-                {draftReady ? "Generated draft preview" : "Investigation report preview"}
-              </CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Case {complaintId} · prepared 28 Nov 2026
-              </p>
-            </div>
-            <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
-              DRAFT
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="border-b pb-3">
-              <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                Tamil Nadu Police · Cyber Crime Wing
-              </p>
-              <h2 className="mt-2 text-lg font-bold">{reportType}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Reference: {complaintId}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">Investigation summary</h3>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                A fictional complaint describes an online investment approach. Sample records
-                indicate a domain reference, a payment prompt, and a web capture pending independent
-                verification.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">Evidence summary</h3>
-              <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
-                <li>EVD-DEMO-142 — web capture · integrity verified in demo.</li>
-                <li>IND-DEMO-062 — domain indicator · not verified.</li>
-                <li>Payment references — not verified.</li>
-              </ul>
-            </div>
-            <div className="rounded-sm border border-warning/30 bg-warning/10 p-3">
-              <p className="text-sm font-bold text-warning">
-                DRAFT – REQUIRES OFFICER AND LEGAL REVIEW
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                This prototype document is not a legal notice or finding.
-              </p>
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              Fictional sample report · not for official use
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+  return <UnifiedReportsScreen />;
 }
 
 function AuditLogs() {
-  const screen = getScreenDefinition("audit-logs");
-  if (!screen) return null;
-  return (
-    <DataTableScreen
-      screen={screen}
-      rows={rowsFrom(auditRecords)}
-      filterKey="result"
-      columns={[
-        { key: "time", label: "Timestamp" },
-        { key: "officer", label: "Officer" },
-        { key: "action", label: "Activity" },
-        { key: "target", label: "Target record" },
-        { key: "result", label: "Result" },
-      ]}
-      metrics={[
-        { label: "Events today", value: "12,487", icon: Activity },
-        { label: "Officer sessions", value: "1,084", icon: Users },
-        { label: "Review flags", value: "6", icon: AlertTriangle },
-        { label: "System events", value: "294", icon: Server },
-      ]}
-      action={{
-        label: "Export activity",
-        onClick: () => toast.info("Audit export is available using Export CSV."),
-      }}
-    />
-  );
+  return <UnifiedAuditLogsScreen />;
 }
 
 function DistrictAnalytics() {
@@ -2123,7 +807,27 @@ function DistrictAnalytics() {
         action={
           <Button
             variant="outline"
-            onClick={() => toast.success("District summary exported for the demo.")}
+            onClick={() => {
+              const payload = {
+                banner: SYNTHETIC_DEMO_BANNER,
+                selectedDistrict,
+                districts:
+                  selectedDistrict === "All districts"
+                    ? districtStats
+                    : districtStats.filter((d) => d.district === selectedDistrict),
+                exportedAt: new Date().toISOString(),
+              };
+              const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                type: "application/json",
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `district-analytics-${selectedDistrict.toLowerCase().replace(/\s+/g, "-")}-demo.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast.success("Downloaded synthetic district analytics report (JSON).");
+            }}
           >
             <Download /> Export report
           </Button>

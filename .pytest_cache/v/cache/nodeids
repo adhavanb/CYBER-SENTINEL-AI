@@ -1,0 +1,8 @@
+[
+  "backend/tests/test_backend_api.py::test_alembic_migrations_downgrade_and_upgrade_cleanly",
+  "backend/tests/test_backend_api.py::test_authentication_bootstrap_lock_and_rbac_authorization",
+  "backend/tests/test_backend_api.py::test_complaint_crud_pii_protection_and_duplicate_detection",
+  "backend/tests/test_backend_api.py::test_csv_and_xlsx_bulk_import_duplicate_and_invalid_handling",
+  "backend/tests/test_backend_api.py::test_database_connectivity_and_health_endpoint",
+  "backend/tests/test_backend_api.py::test_end_to_end_workflow_graphs_evidence_risk_verification_and_report"
+]

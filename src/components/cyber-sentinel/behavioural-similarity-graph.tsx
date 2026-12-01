@@ -59,8 +59,6 @@ import {
 } from "@/components/cyber-sentinel/investigation-context";
 import { demoNotice } from "@/lib/cyber-sentinel-data";
 import {
-  behaviouralCampaignNodes,
-  behaviouralSimilarityEdges,
   type BehaviouralCampaignNode,
   type BehaviouralSimilarityEdge,
   type EvidenceConfidence,
@@ -318,6 +316,7 @@ function SimilarityEdge({
                 }`}
               >
                 Timing evidence: {data.timingEvidence}
+                {data.timingEvidence === "Unavailable" ? " (NOT AVAILABLE)" : ""}
               </p>
             </div>
           )}
@@ -395,7 +394,9 @@ function useSafeNavigate() {
 
 function BehaviouralSimilarityInner() {
   const navigate = useSafeNavigate();
-  const { thread, focusCampaignInIntelligence } = useInvestigation();
+  const { dataset, thread, focusCampaignInIntelligence } = useInvestigation();
+  const campaignNodes = dataset.behaviouralCampaigns;
+  const similarityEdges = dataset.similarityEdges;
 
   const [threshold, setThreshold] = useState<number>(70);
   const [search, setSearch] = useState("");
@@ -423,15 +424,15 @@ function BehaviouralSimilarityInner() {
   useEffect(() => {
     if (!thread.campaignId) return;
     setSelectedCampaignId(thread.campaignId);
-    const matchingEdge = behaviouralSimilarityEdges.find(
+    const matchingEdge = similarityEdges.find(
       (e) => e.source === thread.campaignId || e.target === thread.campaignId,
     );
     if (matchingEdge) setSelectedEdgeId(matchingEdge.id);
-  }, [thread.campaignId]);
+  }, [similarityEdges, thread.campaignId]);
 
   const initialNodes = useMemo<CampaignFlowNode[]>(
     () =>
-      behaviouralCampaignNodes.map((campaign) => ({
+      campaignNodes.map((campaign) => ({
         id: campaign.id,
         type: "campaign",
         position: campaignPositions[campaign.id] ?? { x: 100, y: 100 },
@@ -442,31 +443,34 @@ function BehaviouralSimilarityInner() {
           onSelect: handleSelectCampaign,
         },
       })),
-    [handleSelectCampaign, selectedCampaignId, thread.campaignId],
+    [campaignNodes, handleSelectCampaign, selectedCampaignId, thread.campaignId],
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<CampaignFlowNode>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<SimilarityFlowEdge>([]);
   const { fitView, zoomIn, zoomOut } = useReactFlow<CampaignFlowNode, SimilarityFlowEdge>();
 
-  // Keep node selection & focus synced without resetting user drag coordinates
+  // Keep node selection, complaint counts & focus synced without resetting user drag coordinates
   useEffect(() => {
     setNodes((curr) =>
-      curr.map((n) => ({
-        ...n,
-        selected: n.id === selectedCampaignId,
-        data: {
-          ...n.data,
-          focusedFromThread: n.id === thread.campaignId,
-          onSelect: handleSelectCampaign,
-        },
-      })),
+      curr.map((n) => {
+        const latest = campaignNodes.find((c) => c.id === n.id);
+        return {
+          ...n,
+          selected: n.id === selectedCampaignId,
+          data: {
+            ...(latest ?? n.data),
+            focusedFromThread: n.id === thread.campaignId,
+            onSelect: handleSelectCampaign,
+          },
+        };
+      }),
     );
-  }, [handleSelectCampaign, selectedCampaignId, setNodes, thread.campaignId]);
+  }, [campaignNodes, handleSelectCampaign, selectedCampaignId, setNodes, thread.campaignId]);
 
   // Dynamically recompute visible edges based on Threshold Slider (50-95) & Timing filter
   useEffect(() => {
-    const visibleEdges: SimilarityFlowEdge[] = behaviouralSimilarityEdges
+    const visibleEdges: SimilarityFlowEdge[] = similarityEdges
       .filter((edge) => edge.similarityScore >= threshold)
       .filter((edge) => timingFilter === "all" || edge.timingEvidence === timingFilter)
       .map((edge) => {
@@ -506,7 +510,15 @@ function BehaviouralSimilarityInner() {
       });
 
     setEdges(visibleEdges);
-  }, [handleSelectEdge, selectedEdgeId, setEdges, showMetricBadges, threshold, timingFilter]);
+  }, [
+    handleSelectEdge,
+    selectedEdgeId,
+    setEdges,
+    showMetricBadges,
+    similarityEdges,
+    threshold,
+    timingFilter,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -545,18 +557,14 @@ function BehaviouralSimilarityInner() {
   );
 
   const activeEdge = useMemo(
-    () =>
-      behaviouralSimilarityEdges.find((e) => e.id === selectedEdgeId) ??
-      behaviouralSimilarityEdges[0]!,
-    [selectedEdgeId],
+    () => similarityEdges.find((e) => e.id === selectedEdgeId) ?? similarityEdges[0]!,
+    [selectedEdgeId, similarityEdges],
   );
 
   const selectedCampaign = useMemo(
     () =>
-      selectedCampaignId
-        ? (behaviouralCampaignNodes.find((c) => c.id === selectedCampaignId) ?? null)
-        : null,
-    [selectedCampaignId],
+      selectedCampaignId ? (campaignNodes.find((c) => c.id === selectedCampaignId) ?? null) : null,
+    [campaignNodes, selectedCampaignId],
   );
 
   const handleOpenIntelligence = (
@@ -580,7 +588,7 @@ function BehaviouralSimilarityInner() {
     setSelectedEdgeId("sim-cl103-cl117");
     setSelectedCampaignId(null);
     setNodes(
-      behaviouralCampaignNodes.map((campaign) => ({
+      campaignNodes.map((campaign) => ({
         id: campaign.id,
         type: "campaign",
         position: campaignPositions[campaign.id] ?? { x: 100, y: 100 },
@@ -671,7 +679,7 @@ function BehaviouralSimilarityInner() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryMetric
           title="Campaign Nodes"
-          value={behaviouralCampaignNodes.length}
+          value={campaignNodes.length}
           subtext="Campaign-to-campaign only"
           icon={Waypoints}
           tone="blue"
@@ -910,15 +918,22 @@ function BehaviouralSimilarityInner() {
                   Similarity Score {activeEdge.similarityScore}
                 </span>
               </div>
-              <span
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
-                  activeEdge.timingEvidence === "Available"
-                    ? "border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]"
-                    : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
-                }`}
-              >
-                Timing evidence: {activeEdge.timingEvidence}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                    activeEdge.timingEvidence === "Available"
+                      ? "border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]"
+                      : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
+                  }`}
+                >
+                  Timing evidence: {activeEdge.timingEvidence}
+                </span>
+                {activeEdge.timingEvidence === "Unavailable" && (
+                  <span className="rounded-md border border-[#F59E0B] bg-[#FEF3C7] px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-[#92400E]">
+                    NOT AVAILABLE
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1027,9 +1042,16 @@ function BehaviouralSimilarityInner() {
                     : "border-[#FDE68A] bg-[#FFFBEB]"
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-bold text-[#0F2447]">
-                  <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Timing evidence: {activeEdge.timingEvidence}</span>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 font-bold text-[#0F2447]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Timing evidence: {activeEdge.timingEvidence}</span>
+                  </span>
+                  {activeEdge.timingEvidence === "Unavailable" && (
+                    <span className="rounded border border-[#F59E0B] bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#92400E]">
+                      NOT AVAILABLE
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-[#334155]">
                   {activeEdge.timingDetail}
@@ -1042,7 +1064,7 @@ function BehaviouralSimilarityInner() {
                   Campaign Pair Comparisons
                 </p>
                 <ul className="divide-y divide-[#F1F5F9] px-2 py-1">
-                  {behaviouralSimilarityEdges.map((pair) => {
+                  {similarityEdges.map((pair) => {
                     const belowThreshold = pair.similarityScore < threshold;
                     return (
                       <li key={pair.id}>
@@ -1109,9 +1131,7 @@ function BehaviouralSimilarityInner() {
                 <button
                   type="button"
                   onClick={() => {
-                    const sourceCamp = behaviouralCampaignNodes.find(
-                      (c) => c.id === activeEdge.source,
-                    );
+                    const sourceCamp = campaignNodes.find((c) => c.id === activeEdge.source);
                     handleOpenIntelligence(
                       activeEdge.source,
                       sourceCamp?.name ?? activeEdge.source,

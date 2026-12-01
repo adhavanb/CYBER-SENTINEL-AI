@@ -70,10 +70,8 @@ import {
 } from "@/components/cyber-sentinel/investigation-context";
 import { demoNotice } from "@/lib/cyber-sentinel-data";
 import {
-  fraudGraphCampaigns,
-  fraudGraphEdges,
-  fraudGraphNodes,
   type EvidenceConfidence,
+  type FraudGraphCampaign,
   type FraudGraphEdgeRecord,
   type FraudGraphEdgeType,
   type FraudGraphNodeRecord,
@@ -306,22 +304,25 @@ function computeLinkedComplaintCounts(
 }
 
 function buildFlowNodes(
+  sourceNodes: FraudGraphNodeRecord[],
+  sourceEdges: FraudGraphEdgeRecord[],
+  sourceCampaigns: FraudGraphCampaign[],
   viewMode: ViewMode,
   focusIndicatorId: string,
   selectedNodeId: string | null,
   onSelect: (id: string) => void,
   onOpenSimilarity: (campaignId: string) => void,
 ): FraudFlowNode[] {
-  const complaintCounts = computeLinkedComplaintCounts(fraudGraphNodes, fraudGraphEdges);
+  const complaintCounts = computeLinkedComplaintCounts(sourceNodes, sourceEdges);
 
   if (viewMode === "focus") {
-    const hub = fraudGraphNodes.find((n) => n.id === focusIndicatorId) ?? fraudGraphNodes[0]!;
+    const hub = sourceNodes.find((n) => n.id === focusIndicatorId) ?? sourceNodes[0]!;
     const neighborIds = new Set<string>();
-    for (const edge of fraudGraphEdges) {
+    for (const edge of sourceEdges) {
       if (edge.source === hub.id) neighborIds.add(edge.target);
       if (edge.target === hub.id) neighborIds.add(edge.source);
     }
-    const neighbors = fraudGraphNodes.filter((n) => neighborIds.has(n.id));
+    const neighbors = sourceNodes.filter((n) => neighborIds.has(n.id));
     const centerX = 400;
     const centerY = 235;
     const radiusX = 280;
@@ -363,20 +364,32 @@ function buildFlowNodes(
   }
 
   const layoutMap = viewMode === "cluster" ? clusterPositions : fullNetworkPositions;
-  const entityNodes: FraudFlowNode[] = fraudGraphNodes.map((record) => ({
-    id: record.id,
-    type: "entity",
-    position: layoutMap[record.id] ?? { x: 100, y: 100 },
-    selected: record.id === selectedNodeId,
-    zIndex: 10,
-    data: {
-      ...record,
-      linkedComplaintCount: complaintCounts[record.id] ?? 0,
-      onSelect,
-    },
-  }));
+  let dynamicIndex = 0;
+  const entityNodes: FraudFlowNode[] = sourceNodes.map((record) => {
+    const known = layoutMap[record.id];
+    const fallbackPos = known ?? {
+      x: 985 + Math.floor(dynamicIndex / 3) * 165,
+      y: 115 + (dynamicIndex % 3) * 145,
+    };
+    if (!known) dynamicIndex += 1;
+    return {
+      id: record.id,
+      type: "entity",
+      position: fallbackPos,
+      selected: record.id === selectedNodeId,
+      zIndex: 10,
+      data: {
+        ...record,
+        linkedComplaintCount: complaintCounts[record.id] ?? 0,
+        onSelect,
+      },
+    };
+  });
 
   if (viewMode === "cluster") {
+    const c103 = sourceCampaigns.find((c) => c.id === "CL-103");
+    const c117 = sourceCampaigns.find((c) => c.id === "CL-117");
+    const c125 = sourceCampaigns.find((c) => c.id === "CL-125");
     const backdrops: FraudFlowNode[] = [
       {
         id: "cluster-CL-103",
@@ -388,8 +401,8 @@ function buildFlowNodes(
         style: { width: 515, height: 472 },
         data: {
           campaignId: "CL-103",
-          name: "Investment Scam Syndicate",
-          complaintCount: 5,
+          name: c103?.name ?? "Investment Scam Syndicate",
+          complaintCount: c103?.complaintCount ?? 5,
           risk: "High",
           onOpenSimilarity,
         },
@@ -404,8 +417,8 @@ function buildFlowNodes(
         style: { width: 355, height: 392 },
         data: {
           campaignId: "CL-117",
-          name: "Fake Trading Portal Wave",
-          complaintCount: 3,
+          name: c117?.name ?? "Fake Trading Portal Wave",
+          complaintCount: c117?.complaintCount ?? 3,
           risk: "High",
           onOpenSimilarity,
         },
@@ -420,8 +433,8 @@ function buildFlowNodes(
         style: { width: 355, height: 225 },
         data: {
           campaignId: "CL-125",
-          name: "Executive Impersonation Alerts",
-          complaintCount: 2,
+          name: c125?.name ?? "Executive Impersonation Alerts",
+          complaintCount: c125?.complaintCount ?? 2,
           risk: "Medium",
           onOpenSimilarity,
         },
@@ -434,6 +447,8 @@ function buildFlowNodes(
 }
 
 function buildFlowEdges(
+  sourceNodes: FraudGraphNodeRecord[],
+  sourceEdges: FraudGraphEdgeRecord[],
   viewMode: ViewMode,
   focusIndicatorId: string,
   showLabels: boolean,
@@ -442,13 +457,13 @@ function buildFlowEdges(
 ): FraudFlowEdge[] {
   const relevant =
     viewMode === "focus"
-      ? fraudGraphEdges.filter(
+      ? sourceEdges.filter(
           (edge) => edge.source === focusIndicatorId || edge.target === focusIndicatorId,
         )
-      : fraudGraphEdges;
+      : sourceEdges;
 
   return relevant.map((edge) => {
-    const sourceNode = fraudGraphNodes.find((n) => n.id === edge.source);
+    const sourceNode = sourceNodes.find((n) => n.id === edge.source);
     const color = getEdgeColor(edge, sourceNode);
     const isStrong = edge.strength === "strong";
     return {
@@ -877,7 +892,10 @@ function useSafeNavigate() {
 
 function FraudNetworkGraphInner() {
   const navigate = useSafeNavigate();
-  const { focusCampaignInSimilarity } = useInvestigation();
+  const { dataset, focusCampaignInSimilarity, getEvidenceForIndicator } = useInvestigation();
+  const sourceNodes = dataset.fraudNodes;
+  const sourceEdges = dataset.fraudEdges;
+  const sourceCampaigns = dataset.campaigns;
 
   const [viewMode, setViewMode] = useState<ViewMode>("full");
   const [focusIndicatorId, setFocusIndicatorId] = useState<string>("ind-upi-01");
@@ -894,15 +912,14 @@ function FraudNetworkGraphInner() {
 
   const handleOpenSimilarity = useCallback(
     (campaignId: string, indicatorValue?: string) => {
-      const campaign =
-        fraudGraphCampaigns.find((c) => c.id === campaignId) ?? fraudGraphCampaigns[0]!;
+      const campaign = sourceCampaigns.find((c) => c.id === campaignId) ?? sourceCampaigns[0]!;
       focusCampaignInSimilarity(campaign.id, campaign.name, indicatorValue);
       if (navigate) {
         void navigate({ to: "/$screen", params: { screen: "campaign-similarity" } });
       }
       toast.info(`Opened Behavioural Similarity Graph focused on ${campaign.id}.`);
     },
-    [focusCampaignInSimilarity, navigate],
+    [focusCampaignInSimilarity, navigate, sourceCampaigns],
   );
 
   const handleSelectNode = useCallback((id: string) => {
@@ -916,17 +933,29 @@ function FraudNetworkGraphInner() {
   }, []);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<FraudFlowNode>(
-    buildFlowNodes("full", "ind-upi-01", "ind-upi-01", handleSelectNode, handleOpenSimilarity),
+    buildFlowNodes(
+      sourceNodes,
+      sourceEdges,
+      sourceCampaigns,
+      "full",
+      "ind-upi-01",
+      "ind-upi-01",
+      handleSelectNode,
+      handleOpenSimilarity,
+    ),
   );
   const [edges, setEdges, onEdgesChange] = useEdgesState<FraudFlowEdge>(
-    buildFlowEdges("full", "ind-upi-01", true, null, handleSelectEdge),
+    buildFlowEdges(sourceNodes, sourceEdges, "full", "ind-upi-01", true, null, handleSelectEdge),
   );
   const { fitView, zoomIn, zoomOut } = useReactFlow<FraudFlowNode, FraudFlowEdge>();
 
-  // Rebuild layout cleanly when switching views or focus indicator
+  // Rebuild layout cleanly when switching views, focus indicator, or centralized workflow updates
   useEffect(() => {
     setNodes(
       buildFlowNodes(
+        sourceNodes,
+        sourceEdges,
+        sourceCampaigns,
         viewMode,
         focusIndicatorId,
         selectedNodeId,
@@ -935,14 +964,22 @@ function FraudNetworkGraphInner() {
       ),
     );
     setEdges(
-      buildFlowEdges(viewMode, focusIndicatorId, showLabels, selectedEdgeId, handleSelectEdge),
+      buildFlowEdges(
+        sourceNodes,
+        sourceEdges,
+        viewMode,
+        focusIndicatorId,
+        showLabels,
+        selectedEdgeId,
+        handleSelectEdge,
+      ),
     );
     const timer = window.setTimeout(() => {
       void fitView({ padding: 0.14, duration: 240 });
     }, 50);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, focusIndicatorId]);
+  }, [viewMode, focusIndicatorId, sourceNodes, sourceEdges, sourceCampaigns]);
 
   // Keep selected state synced without wiping dragged coordinates
   useEffect(() => {
@@ -1084,13 +1121,34 @@ function FraudNetworkGraphInner() {
     setConfidenceFilter("all");
     setShowLabels(true);
     setNodes(
-      buildFlowNodes("full", "ind-upi-01", "ind-upi-01", handleSelectNode, handleOpenSimilarity),
+      buildFlowNodes(
+        sourceNodes,
+        sourceEdges,
+        sourceCampaigns,
+        "full",
+        "ind-upi-01",
+        "ind-upi-01",
+        handleSelectNode,
+        handleOpenSimilarity,
+      ),
     );
-    setEdges(buildFlowEdges("full", "ind-upi-01", true, null, handleSelectEdge));
+    setEdges(
+      buildFlowEdges(sourceNodes, sourceEdges, "full", "ind-upi-01", true, null, handleSelectEdge),
+    );
     window.requestAnimationFrame(() => {
       void fitView({ padding: 0.14, duration: 240 });
     });
-  }, [fitView, handleOpenSimilarity, handleSelectEdge, handleSelectNode, setEdges, setNodes]);
+  }, [
+    fitView,
+    handleOpenSimilarity,
+    handleSelectEdge,
+    handleSelectNode,
+    setEdges,
+    setNodes,
+    sourceCampaigns,
+    sourceEdges,
+    sourceNodes,
+  ]);
 
   const exportGraphSnapshot = () => {
     const payload = {
@@ -1140,8 +1198,8 @@ function FraudNetworkGraphInner() {
   };
 
   const indicatorOptions = useMemo(
-    () => fraudGraphNodes.filter((n) => n.nodeType !== "Complaint"),
-    [],
+    () => sourceNodes.filter((n) => n.nodeType !== "Complaint"),
+    [sourceNodes],
   );
 
   const selectedNode = useMemo(() => {
@@ -1157,8 +1215,16 @@ function FraudNetworkGraphInner() {
 
   const selectedCampaign = useMemo(() => {
     const cId = selectedNode?.campaignId ?? "CL-103";
-    return fraudGraphCampaigns.find((c) => c.id === cId) ?? fraudGraphCampaigns[0]!;
-  }, [selectedNode]);
+    return sourceCampaigns.find((c) => c.id === cId) ?? sourceCampaigns[0]!;
+  }, [selectedNode, sourceCampaigns]);
+
+  const liveEvidenceForSelectedNode = useMemo(() => {
+    if (!selectedNode) return [];
+    if (selectedNode.nodeType === "Complaint") {
+      return dataset.evidence.filter((ev) => ev.complaintIds.includes(selectedNode.label));
+    }
+    return getEvidenceForIndicator(selectedNode.id);
+  }, [dataset.evidence, getEvidenceForIndicator, selectedNode]);
 
   const selectedNodeConnectedEdges = useMemo(() => {
     if (!selectedNode) return [];
@@ -1691,7 +1757,7 @@ function FraudNetworkGraphInner() {
                     <ul className="max-h-[160px] divide-y divide-[#F1F5F9] overflow-y-auto px-2.5 py-1.5">
                       {selectedNodeConnectedEdges.map((edge) => {
                         const peerId = edge.source === selectedNode.id ? edge.target : edge.source;
-                        const peer = fraudGraphNodes.find((n) => n.id === peerId);
+                        const peer = sourceNodes.find((n) => n.id === peerId);
                         return (
                           <li key={edge.id} className="py-1.5">
                             <div className="flex items-center justify-between gap-1.5">
@@ -1716,20 +1782,56 @@ function FraudNetworkGraphInner() {
                     </ul>
                   </div>
 
-                  {/* Evidence References */}
+                  {/* Evidence References (Centralized live lookup) */}
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#FAFBFD] p-2.5">
                     <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#0F2447]">
                       <Folder className="size-3.5 text-[#1D5AC7]" aria-hidden="true" />
-                      <span>Evidence References ({selectedNode.evidenceReferences.length})</span>
+                      <span>
+                        Related Evidence (
+                        {liveEvidenceForSelectedNode.length ||
+                          selectedNode.evidenceReferences.length}
+                        )
+                      </span>
                     </p>
-                    <ul className="mt-1.5 space-y-1 text-[11px] text-[#334155]">
-                      {selectedNode.evidenceReferences.map((ref) => (
-                        <li key={ref} className="flex items-center gap-1.5">
-                          <ShieldCheck className="size-3 shrink-0 text-[#15803D]" />
-                          <span>{ref}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    {liveEvidenceForSelectedNode.length > 0 ? (
+                      <ul className="mt-1.5 space-y-1.5 text-[11px] text-[#334155]">
+                        {liveEvidenceForSelectedNode.map((ev) => (
+                          <li
+                            key={ev.id}
+                            className="rounded border border-[#E2E8F0] bg-white px-2 py-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-semibold text-[#0F2447]">
+                                {ev.id} · {ev.type}
+                              </span>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                  ev.verificationStatus === "Officer Verified (Demo)"
+                                    ? "bg-[#DCFCE7] text-[#15803D]"
+                                    : "bg-[#FEF3C7] text-[#B45309]"
+                                }`}
+                              >
+                                {ev.verificationStatus === "Officer Verified (Demo)"
+                                  ? "Verified"
+                                  : "Simulated"}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[10.5px] text-[#5B6B82]">
+                              SHA-256: {ev.sha256} · {ev.custodyStatus}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <ul className="mt-1.5 space-y-1 text-[11px] text-[#334155]">
+                        {selectedNode.evidenceReferences.map((ref) => (
+                          <li key={ref} className="flex items-center gap-1.5">
+                            <ShieldCheck className="size-3 shrink-0 text-[#15803D]" />
+                            <span>{ref}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 </>
               ) : null}
@@ -1747,7 +1849,7 @@ function FraudNetworkGraphInner() {
                   {selectedCampaign.summary}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {fraudGraphCampaigns.map((camp) => (
+                  {sourceCampaigns.map((camp) => (
                     <button
                       key={camp.id}
                       type="button"

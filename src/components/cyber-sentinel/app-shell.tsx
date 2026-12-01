@@ -19,6 +19,7 @@ import {
   Home,
   Menu,
   Network,
+  RotateCcw,
   ScanSearch,
   Search,
   Server,
@@ -32,6 +33,7 @@ import {
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -43,18 +45,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { getScreenDefinition, screenDefinitions, type ScreenId } from "@/lib/cyber-sentinel-data";
+import { SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
 import {
-  complaints,
-  getScreenDefinition,
-  screenDefinitions,
-  type ScreenId,
-} from "@/lib/cyber-sentinel-data";
-import {
-  behaviouralCampaignNodes,
-  fraudGraphNodes,
-  intelligenceLevelNodes,
-} from "@/lib/graph-intelligence-data";
-import { InvestigationProvider } from "@/components/cyber-sentinel/investigation-context";
+  InvestigationProvider,
+  useInvestigation,
+} from "@/components/cyber-sentinel/investigation-context";
 
 const icons: Record<ScreenId, LucideIcon> = {
   dashboard: Home,
@@ -305,12 +301,14 @@ function SidebarNav({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
 
 type SearchResult =
   | { kind: "complaint"; id: string; title: string; subtitle: string }
+  | { kind: "indicator"; id: string; title: string; subtitle: string }
   | { kind: "entity"; id: string; title: string; subtitle: string; targetScreen: ScreenId }
   | { kind: "screen"; id: ScreenId; title: string; subtitle: string };
 
 function GlobalSearch() {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const { dataset, setActiveComplaintId, setActiveIndicatorId } = useInvestigation();
 
   const results = useMemo<SearchResult[]>(() => {
     const term = query.trim().toLowerCase();
@@ -318,7 +316,38 @@ function GlobalSearch() {
 
     const matches: SearchResult[] = [];
 
-    for (const entity of fraudGraphNodes) {
+    for (const complaint of dataset.complaints) {
+      if (
+        complaint.id.toLowerCase().includes(term) ||
+        complaint.district.toLowerCase().includes(term) ||
+        complaint.category.toLowerCase().includes(term) ||
+        complaint.narrative.toLowerCase().includes(term)
+      ) {
+        matches.push({
+          kind: "complaint",
+          id: complaint.id,
+          title: complaint.id,
+          subtitle: `${complaint.district} · ${complaint.category} (${complaint.verificationStatus})`,
+        });
+      }
+    }
+
+    for (const indicator of dataset.indicators) {
+      if (
+        indicator.value.toLowerCase().includes(term) ||
+        indicator.nodeType.toLowerCase().includes(term) ||
+        indicator.sourceComplaintIds.some((cid) => cid.toLowerCase().includes(term))
+      ) {
+        matches.push({
+          kind: "indicator",
+          id: indicator.id,
+          title: indicator.value,
+          subtitle: `${indicator.nodeType} · ${indicator.sourceComplaintIds.length} complaint(s) · ${indicator.evidenceIds.length} evidence`,
+        });
+      }
+    }
+
+    for (const entity of dataset.fraudNodes) {
       if (
         entity.label.toLowerCase().includes(term) ||
         entity.nodeType.toLowerCase().includes(term) ||
@@ -334,7 +363,7 @@ function GlobalSearch() {
       }
     }
 
-    for (const campaign of behaviouralCampaignNodes) {
+    for (const campaign of dataset.behaviouralCampaigns) {
       if (
         campaign.id.toLowerCase().includes(term) ||
         campaign.name.toLowerCase().includes(term) ||
@@ -344,13 +373,13 @@ function GlobalSearch() {
           kind: "entity",
           id: `camp-${campaign.id}`,
           title: `${campaign.id} · ${campaign.name}`,
-          subtitle: `Behavioural Similarity Graph`,
+          subtitle: "Behavioural Similarity Graph",
           targetScreen: "campaign-similarity",
         });
       }
     }
 
-    for (const node of intelligenceLevelNodes) {
+    for (const node of dataset.intelligenceNodes) {
       if (node.name.toLowerCase().includes(term) || node.tier.toLowerCase().includes(term)) {
         matches.push({
           kind: "entity",
@@ -358,21 +387,6 @@ function GlobalSearch() {
           title: node.name,
           subtitle: `${node.tier} · Intelligence Network Graph`,
           targetScreen: "intelligence-sharing",
-        });
-      }
-    }
-
-    for (const complaint of complaints) {
-      if (
-        complaint.id.toLowerCase().includes(term) ||
-        complaint.district.toLowerCase().includes(term) ||
-        complaint.category.toLowerCase().includes(term)
-      ) {
-        matches.push({
-          kind: "complaint",
-          id: complaint.id,
-          title: complaint.id,
-          subtitle: `${complaint.district} · ${complaint.category}`,
         });
       }
     }
@@ -388,13 +402,17 @@ function GlobalSearch() {
       }
     }
 
-    return matches.slice(0, 6);
-  }, [query]);
+    return matches.slice(0, 7);
+  }, [dataset, query]);
 
   const openResult = (result: SearchResult) => {
     setQuery("");
     if (result.kind === "complaint") {
+      setActiveComplaintId(result.id);
       void navigate({ to: "/complaint-details/$id", params: { id: result.id } });
+    } else if (result.kind === "indicator") {
+      setActiveIndicatorId(result.id);
+      void navigate({ to: "/$screen", params: { screen: "extracted-indicators" } });
     } else if (result.kind === "entity") {
       void navigate({ to: "/$screen", params: { screen: result.targetScreen } });
     } else if (result.id === "dashboard") {
@@ -592,6 +610,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <ResetDemoMenuItem />
                 <DropdownMenuItem asChild>
                   <Link to="/$screen" params={{ screen: "login" }}>
                     <ShieldCheck /> Officer Sign-In Demo
@@ -614,13 +633,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mx-auto w-full max-w-[1440px]">{children}</div>
             </main>
             {!isGraphPage && (
-              <footer className="border-t border-[#DCE4F0] bg-white px-4 py-2.5 text-center text-[11px] text-[#64748B]">
-                Cyber Sentinel AI · Demonstration prototype · Fictional data only
+              <footer className="border-t border-[#DCE4F0] bg-white px-4 py-2.5 text-center text-[11px] text-[#475569]">
+                <strong className="font-semibold text-[#0F2447]">{SYNTHETIC_DEMO_BANNER}</strong> ·
+                Local browser demo storage only (no live NCRP or police database connectivity)
               </footer>
             )}
           </div>
         </div>
       </div>
     </InvestigationProvider>
+  );
+}
+
+function ResetDemoMenuItem() {
+  const { resetDemoDataset } = useInvestigation();
+  return (
+    <DropdownMenuItem
+      onSelect={() => {
+        resetDemoDataset();
+        toast.success("Cleared local demo storage and restored default synthetic dataset.");
+      }}
+    >
+      <RotateCcw /> Clear &amp; Reset Demo Data
+    </DropdownMenuItem>
   );
 }

@@ -65,10 +65,6 @@ import {
 } from "@/components/cyber-sentinel/investigation-context";
 import { demoNotice } from "@/lib/cyber-sentinel-data";
 import {
-  crossLevelIndicatorFlows,
-  intelligenceLevelNodes,
-  intelligencePsiEdges,
-  type CrossLevelIndicatorFlow,
   type EvidenceConfidence,
   type IntelligenceEdgeRecord,
   type IntelligenceNodeRecord,
@@ -430,15 +426,14 @@ function SummaryTile({
 }
 
 function IntelligenceNetworkInner() {
-  const { thread, setActiveIndicator } = useInvestigation();
+  const { dataset, thread, setActiveIndicator, toggleIndicatorVerification } = useInvestigation();
+  const intelNodes = dataset.intelligenceNodes;
+  const intelEdges = dataset.intelligenceEdges;
+  const flows = dataset.crossLevelFlows;
 
-  const [flows, setFlows] = useState<CrossLevelIndicatorFlow[]>(crossLevelIndicatorFlows);
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(() => {
     if (thread.indicatorValue) {
-      return (
-        crossLevelIndicatorFlows.find((f) => f.indicator === thread.indicatorValue)?.id ??
-        "flow-upi-01"
-      );
+      return flows.find((f) => f.indicator === thread.indicatorValue)?.id ?? "flow-upi-01";
     }
     return "flow-upi-01";
   });
@@ -494,7 +489,7 @@ function IntelligenceNetworkInner() {
       },
     }));
 
-    const units: IntelFlowNode[] = intelligenceLevelNodes.map((unit) => ({
+    const units: IntelFlowNode[] = intelNodes.map((unit) => ({
       id: unit.id,
       type: "jurisdiction",
       position: jurisdictionPositions[unit.id] ?? { x: 350, y: 300 },
@@ -509,10 +504,10 @@ function IntelligenceNetworkInner() {
     }));
 
     return [...bands, ...units];
-  }, [handleSelectNode, highlightedNodeSet, selectedNodeId]);
+  }, [handleSelectNode, highlightedNodeSet, intelNodes, selectedNodeId]);
 
   const buildEdges = useCallback((): PsiFlowEdge[] => {
-    return intelligencePsiEdges.map((edge) => {
+    return intelEdges.map((edge) => {
       const highlightedByFlow =
         !edge.disabled &&
         highlightedNodeSet.has(edge.source) &&
@@ -545,11 +540,30 @@ function IntelligenceNetworkInner() {
         },
       };
     });
-  }, [handleSelectEdge, highlightedNodeSet, selectedEdgeId, showPsiLabels]);
+  }, [handleSelectEdge, highlightedNodeSet, intelEdges, selectedEdgeId, showPsiLabels]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<IntelFlowNode>(buildNodes());
   const [edges, setEdges, onEdgesChange] = useEdgesState<PsiFlowEdge>(buildEdges());
   const { fitView, zoomIn, zoomOut } = useReactFlow<IntelFlowNode, PsiFlowEdge>();
+
+  // Sync live jurisdiction counts when complaints/indicators are ingested
+  useEffect(() => {
+    setNodes((curr) =>
+      curr.map((n) => {
+        if (n.type !== "jurisdiction") return n;
+        const latest = intelNodes.find((item) => item.id === n.id);
+        return {
+          ...n,
+          selected: n.id === selectedNodeId,
+          data: {
+            ...(latest ?? n.data),
+            highlightedByFlow: highlightedNodeSet.has(n.id),
+            onSelect: handleSelectNode,
+          },
+        };
+      }),
+    );
+  }, [handleSelectNode, highlightedNodeSet, intelNodes, selectedNodeId, setNodes]);
 
   useEffect(() => {
     setNodes((curr) =>
@@ -630,15 +644,12 @@ function IntelligenceNetworkInner() {
   }, [activeSearch, flows, tierFilter]);
 
   const toggleOfficerVerification = (flowId: string) => {
-    setFlows((curr) =>
-      curr.map((item) => {
-        if (item.id !== flowId) return item;
-        const nextStatus: CrossLevelIndicatorFlow["officerVerifiedStatus"] =
-          item.officerVerifiedStatus === "Officer Verified" ? "Pending Review" : "Officer Verified";
-        toast.success(`${item.indicator}: marked as ${nextStatus} (demo session).`);
-        return { ...item, officerVerifiedStatus: nextStatus };
-      }),
-    );
+    const target = flows.find((item) => item.id === flowId);
+    if (!target) return;
+    const nextStatus =
+      target.officerVerifiedStatus === "Officer Verified" ? "Pending Review" : "Officer Verified";
+    toggleIndicatorVerification(target.indicator);
+    toast.success(`${target.indicator}: marked as ${nextStatus} (demo session).`);
   };
 
   const resetNetwork = () => {
@@ -700,15 +711,13 @@ function IntelligenceNetworkInner() {
   };
 
   const selectedNode = useMemo(
-    () =>
-      selectedNodeId ? (intelligenceLevelNodes.find((n) => n.id === selectedNodeId) ?? null) : null,
-    [selectedNodeId],
+    () => (selectedNodeId ? (intelNodes.find((n) => n.id === selectedNodeId) ?? null) : null),
+    [intelNodes, selectedNodeId],
   );
 
   const selectedEdge = useMemo(
-    () =>
-      selectedEdgeId ? (intelligencePsiEdges.find((e) => e.id === selectedEdgeId) ?? null) : null,
-    [selectedEdgeId],
+    () => (selectedEdgeId ? (intelEdges.find((e) => e.id === selectedEdgeId) ?? null) : null),
+    [intelEdges, selectedEdgeId],
   );
 
   const interStateMatchedCount = flows.filter(
@@ -763,7 +772,7 @@ function IntelligenceNetworkInner() {
         />
         <SummaryTile
           title="Simulated PSI Peers"
-          value={intelligenceLevelNodes.filter((n) => !n.disabled).length}
+          value={intelNodes.filter((n) => !n.disabled).length}
           subtext="No live police network connection"
           icon={Network}
           tone="purple"

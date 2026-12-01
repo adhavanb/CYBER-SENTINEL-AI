@@ -25,7 +25,11 @@ function NotFoundComponent() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6"><Button asChild><Link to="/">Go home</Link></Button></div>
+        <div className="mt-6">
+          <Button asChild>
+            <Link to="/">Go home</Link>
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -56,7 +60,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </Button>
-          <Button asChild variant="outline"><Link to="/">Go home</Link></Button>
+          <Button asChild variant="outline">
+            <Link to="/">Go home</Link>
+          </Button>
         </div>
       </div>
     </div>
@@ -72,10 +78,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Cyber Sentinel AI | Tamil Nadu Police Cyber Crime Wing" },
-      { name: "description", content: "Cybercrime investigation and intelligence demonstration workspace for Tamil Nadu Police." },
+      {
+        name: "description",
+        content:
+          "Cybercrime investigation and intelligence demonstration workspace for Tamil Nadu Police.",
+      },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Cyber Sentinel AI | Tamil Nadu Police" },
-      { property: "og:description", content: "Cybercrime investigation and intelligence demonstration workspace." },
+      {
+        property: "og:description",
+        content: "Cybercrime investigation and intelligence demonstration workspace.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -87,7 +100,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -117,7 +133,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell><Outlet /></AppShell>
+      <AppShell>
+        <Outlet />
+      </AppShell>
       <Toaster position="top-right" closeButton />
     </QueryClientProvider>
   );

@@ -14,7 +14,15 @@ dist-ssr
 .vinxi
 .tanstack/**
 .nitro
+# Environment files & secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
 *.local
+
+# Playwright & test artifacts
+.playwright-cli/
+.pytest_cache/
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -34,7 +42,10 @@ dist-ssr
 # Python / FastAPI backend
 backend/.venv/
 backend/.env
+backend/.env.*
+!backend/.env.example
 backend/.pytest_cache/
 **/__pycache__/
 *.py[cod]
+
 

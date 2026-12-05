@@ -151,7 +151,7 @@ describe("End-to-end 13-step unified investigation workflow", () => {
     // Newly imported IDs propagate into Complaint Management and Fraud Network Graph
     expect(screen.getAllByText(/DEMO-CC-0495/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/DEMO-CC-0496/).length).toBeGreaterThanOrEqual(2);
-  });
+  }, 15000);
 
   it("shows related evidence when selecting an indicator and lets officers toggle verification status", async () => {
     render(

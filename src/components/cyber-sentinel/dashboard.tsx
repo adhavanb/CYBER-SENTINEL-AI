@@ -17,10 +17,12 @@ import {
   ArrowRight,
   ArrowUpRight,
   BellRing,
+  CalendarPlus2,
   ChartNoAxesCombined,
   CircleAlert,
   FileDown,
   Globe2,
+  GlobeLock,
   IndianRupee,
   ShieldAlert,
   UsersRound,
@@ -28,14 +30,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  complaintTrend,
-  demoNotice,
-  districtStats,
-  riskDistribution,
-} from "@/lib/cyber-sentinel-data";
+import { complaintTrend, demoNotice, riskDistribution } from "@/lib/cyber-sentinel-data";
 import { useInvestigation } from "@/components/cyber-sentinel/investigation-context";
-import { SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
+import { summarizeDashboardMetrics, SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
 import { toast } from "sonner";
 
 type DashboardMetric = {
@@ -86,24 +83,33 @@ export function DashboardScreen() {
   const [range, setRange] = useState("7 days");
   const { dataset, setActiveComplaintId } = useInvestigation();
 
-  const verifiedCasesCount = dataset.complaints.filter(
-    (c) => c.verificationStatus === "Officer Verified (Demo)",
-  ).length;
-  const highRiskIndicatorsCount = dataset.indicators.filter((i) => i.risk === "High").length;
-  const websiteReviewedCount = dataset.complaints.filter((c) => Boolean(c.websiteFinding)).length;
-  const underInvestigationCount = dataset.complaints.filter(
-    (c) => c.status === "Under investigation" || c.status === "Awaiting evidence",
-  ).length;
-  const totalLossLakhs = dataset.complaints.reduce((sum, c) => sum + c.lossNumeric, 0) / 100000;
+  const summary = summarizeDashboardMetrics(dataset);
+  const maxDistrictCount = Math.max(1, ...summary.districtSummaries.map((d) => d.complaints));
 
   const metrics: DashboardMetric[] = [
     {
       label: "Active demo cases",
-      value: String(dataset.complaints.length),
-      change: `${verifiedCasesCount} officer verified`,
+      value: String(summary.totalComplaints),
+      change: `${summary.verifiedCasesCount} officer verified`,
       trend: "up",
       icon: UsersRound,
       tint: "bg-info/10 text-info",
+    },
+    {
+      label: "New today",
+      value: String(summary.newTodayCount),
+      change: "New intake awaiting triage",
+      trend: "up",
+      icon: CalendarPlus2,
+      tint: "bg-info/10 text-info",
+    },
+    {
+      label: "Suspicious websites",
+      value: String(summary.suspiciousWebsitesCount),
+      change: "Flagged demo domains",
+      trend: "up",
+      icon: GlobeLock,
+      tint: "bg-destructive/10 text-destructive",
     },
     {
       label: "Extracted indicators",
@@ -115,7 +121,7 @@ export function DashboardScreen() {
     },
     {
       label: "Under investigation",
-      value: String(underInvestigationCount),
+      value: String(summary.underInvestigationCount),
       change: "Unified workflow queue",
       trend: "up",
       icon: ChartNoAxesCombined,
@@ -123,7 +129,7 @@ export function DashboardScreen() {
     },
     {
       label: "Reviewed websites",
-      value: String(websiteReviewedCount),
+      value: String(summary.websiteReviewedCount),
       change: "Offline simulated snapshots",
       trend: "up",
       icon: Globe2,
@@ -131,7 +137,7 @@ export function DashboardScreen() {
     },
     {
       label: "High-risk indicators",
-      value: String(highRiskIndicatorsCount),
+      value: String(summary.highRiskIndicatorsCount),
       change: `${dataset.evidence.length} evidence records`,
       trend: "down",
       icon: ShieldAlert,
@@ -139,7 +145,7 @@ export function DashboardScreen() {
     },
     {
       label: "Synthetic loss total",
-      value: `₹${totalLossLakhs.toFixed(1)} L`,
+      value: summary.totalLossFormatted,
       change: "Fictional demo figures",
       trend: "up",
       icon: IndianRupee,
@@ -178,12 +184,15 @@ export function DashboardScreen() {
                 banner: SYNTHETIC_DEMO_BANNER,
                 exportedAt: new Date().toISOString(),
                 metrics: {
-                  totalComplaints: dataset.complaints.length,
-                  verifiedComplaints: verifiedCasesCount,
+                  totalComplaints: summary.totalComplaints,
+                  newToday: summary.newTodayCount,
+                  suspiciousWebsites: summary.suspiciousWebsitesCount,
+                  verifiedComplaints: summary.verifiedCasesCount,
                   extractedIndicators: dataset.indicators.length,
-                  highRiskIndicators: highRiskIndicatorsCount,
+                  highRiskIndicators: summary.highRiskIndicatorsCount,
                   evidenceRecords: dataset.evidence.length,
-                  syntheticLossInr: dataset.complaints.reduce((sum, c) => sum + c.lossNumeric, 0),
+                  syntheticLossInr: summary.totalLossNumeric,
+                  syntheticLossFormatted: summary.totalLossFormatted,
                 },
                 recentComplaints: recentComplaints.map((c) => ({
                   id: c.id,
@@ -211,7 +220,7 @@ export function DashboardScreen() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
           <MetricCard key={metric.label} metric={metric} />
         ))}
@@ -489,7 +498,7 @@ export function DashboardScreen() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-3 px-4 pb-4">
-            {districtStats.slice(0, 4).map((district, index) => (
+            {summary.districtSummaries.map((district) => (
               <div
                 key={district.district}
                 className="grid grid-cols-[minmax(90px,1fr)_2fr_auto] items-center gap-3 text-xs"
@@ -498,10 +507,14 @@ export function DashboardScreen() {
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full bg-primary"
-                    style={{ width: `${Math.max(14, 100 - index * 19)}%` }}
+                    style={{
+                      width: `${Math.max(18, Math.round((district.complaints / maxDistrictCount) * 100))}%`,
+                    }}
                   />
                 </div>
-                <span className="text-muted-foreground">{district.complaints}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {district.complaints} · {district.loss}
+                </span>
               </div>
             ))}
           </CardContent>

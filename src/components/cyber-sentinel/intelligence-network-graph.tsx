@@ -93,6 +93,9 @@ type PsiEdgeData = IntelligenceEdgeRecord & {
 type PsiFlowEdge = Edge<PsiEdgeData, "psi">;
 
 // Layered horizontal bands: National (top, disabled) -> Inter-State -> State -> District -> Local (bottom)
+const TIER_BAND_WIDTH = 1080;
+const TIER_BAND_X = 20;
+
 const tierBands: ReadonlyArray<{
   id: string;
   tier: IntelligenceTier;
@@ -105,48 +108,54 @@ const tierBands: ReadonlyArray<{
     id: "band-national",
     tier: "National",
     caption: "NATIONAL · FUTURE (DISABLED)",
-    y: 10,
-    height: 122,
+    y: 12,
+    height: 196,
     disabled: true,
   },
   {
     id: "band-interstate",
     tier: "Inter-State",
     caption: "INTER-STATE · SIMULATED PSI",
-    y: 146,
-    height: 158,
+    y: 252,
+    height: 220,
   },
   {
     id: "band-state",
     tier: "State",
     caption: "STATE · HQ VAULT (DEMO)",
-    y: 318,
-    height: 154,
+    y: 518,
+    height: 220,
   },
   {
     id: "band-district",
     tier: "District",
     caption: "DISTRICT UNITS (DEMO)",
-    y: 486,
-    height: 158,
+    y: 784,
+    height: 220,
   },
   {
     id: "band-local",
     tier: "Local",
     caption: "LOCAL STATION (DEMO)",
-    y: 658,
-    height: 154,
+    y: 1050,
+    height: 220,
   },
 ];
 
 const jurisdictionPositions: Record<string, { x: number; y: number }> = {
-  "node-national": { x: 350, y: 20 },
-  "node-karnataka": { x: 180, y: 156 },
-  "node-kerala": { x: 520, y: 156 },
-  "node-tamil-nadu": { x: 350, y: 328 },
-  "node-salem": { x: 180, y: 496 },
-  "node-coimbatore": { x: 520, y: 496 },
-  "node-erode": { x: 350, y: 668 },
+  "node-national": { x: 415, y: 44 },
+  "node-karnataka": { x: 145, y: 286 },
+  "node-kerala": { x: 685, y: 286 },
+  "node-tamil-nadu": { x: 415, y: 552 },
+  "node-salem": { x: 145, y: 818 },
+  "node-coimbatore": { x: 685, y: 818 },
+  "node-erode": { x: 415, y: 1084 },
+};
+
+const INTEL_FIT_VIEW_OPTIONS = {
+  padding: 0.04,
+  minZoom: 0.2,
+  maxZoom: 1,
 };
 
 function tierBadgeStyle(tier: IntelligenceTier): string {
@@ -477,11 +486,11 @@ function IntelligenceNetworkInner() {
     const bands: IntelFlowNode[] = tierBands.map((band) => ({
       id: band.id,
       type: "tierBand",
-      position: { x: 16, y: band.y },
+      position: { x: TIER_BAND_X, y: band.y },
       draggable: false,
       selectable: false,
       zIndex: 0,
-      style: { width: 930, height: band.height },
+      style: { width: TIER_BAND_WIDTH, height: band.height },
       data: {
         tier: band.tier,
         caption: band.caption,
@@ -492,7 +501,7 @@ function IntelligenceNetworkInner() {
     const units: IntelFlowNode[] = intelNodes.map((unit) => ({
       id: unit.id,
       type: "jurisdiction",
-      position: jurisdictionPositions[unit.id] ?? { x: 350, y: 300 },
+      position: jurisdictionPositions[unit.id] ?? { x: 415, y: 646 },
       draggable: !unit.disabled,
       selected: unit.id === selectedNodeId,
       zIndex: 10,
@@ -588,17 +597,35 @@ function IntelligenceNetworkInner() {
   }, [buildEdges, setEdges]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fitView({ padding: 0.08, duration: 240 });
-    }, 60);
-    return () => window.clearTimeout(timer);
+    const runFit = () => {
+      void fitView({ ...INTEL_FIT_VIEW_OPTIONS, duration: 0 });
+    };
+    const timerA = window.setTimeout(runFit, 80);
+    const timerB = window.setTimeout(runFit, 260);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined" && canvasRef.current) {
+      observer = new ResizeObserver(() => {
+        window.requestAnimationFrame(runFit);
+      });
+      observer.observe(canvasRef.current);
+    }
+    return () => {
+      window.clearTimeout(timerA);
+      window.clearTimeout(timerB);
+      observer?.disconnect();
+    };
   }, [fitView]);
 
   useEffect(() => {
-    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === canvasRef.current);
+    const syncFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement === canvasRef.current);
+      window.setTimeout(() => {
+        void fitView({ ...INTEL_FIT_VIEW_OPTIONS, duration: 180 });
+      }, 120);
+    };
     document.addEventListener("fullscreenchange", syncFullscreen);
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
+  }, [fitView]);
 
   const activeSearch = search.trim().toLowerCase();
 
@@ -661,7 +688,7 @@ function IntelligenceNetworkInner() {
     setSelectedEdgeId(null);
     setNodes(buildNodes());
     setEdges(buildEdges());
-    window.requestAnimationFrame(() => void fitView({ padding: 0.08, duration: 240 }));
+    window.requestAnimationFrame(() => void fitView({ ...INTEL_FIT_VIEW_OPTIONS, duration: 220 }));
   };
 
   const exportCsv = () => {
@@ -905,7 +932,7 @@ function IntelligenceNetworkInner() {
             ref={canvasRef}
             aria-label="Intelligence Network layered graph canvas"
             className={`relative mt-2.5 w-full min-w-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-[#FCFDFE] shadow-[0_1px_4px_rgba(15,36,71,0.05)] ${
-              isFullscreen ? "h-screen rounded-none border-0" : "h-[560px] min-h-[560px]"
+              isFullscreen ? "h-screen rounded-none border-0" : "h-[640px] min-h-[640px]"
             }`}
           >
             <ReactFlow
@@ -915,6 +942,11 @@ function IntelligenceNetworkInner() {
               edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
+              onInit={(instance) => {
+                window.requestAnimationFrame(() => {
+                  void instance.fitView({ ...INTEL_FIT_VIEW_OPTIONS, duration: 0 });
+                });
+              }}
               onNodeClick={(_, node) => {
                 if (node.type === "jurisdiction") handleSelectNode(node.id);
               }}
@@ -922,8 +954,8 @@ function IntelligenceNetworkInner() {
                 if (!edge.data?.disabled) handleSelectEdge(edge.id);
               }}
               fitView
-              fitViewOptions={{ padding: 0.08, minZoom: 0.38, maxZoom: 1.05 }}
-              minZoom={0.32}
+              fitViewOptions={INTEL_FIT_VIEW_OPTIONS}
+              minZoom={0.2}
               maxZoom={1.6}
               panOnDrag
               zoomOnScroll
@@ -958,7 +990,7 @@ function IntelligenceNetworkInner() {
               <button
                 type="button"
                 aria-label="Fit View"
-                onClick={() => void fitView({ padding: 0.08, duration: 240 })}
+                onClick={() => void fitView({ ...INTEL_FIT_VIEW_OPTIONS, duration: 220 })}
                 className="grid size-8 place-items-center text-[#1E293B] hover:bg-[#F1F5F9]"
               >
                 <Scan className="size-4" />

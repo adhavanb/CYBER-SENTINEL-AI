@@ -22,6 +22,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import {
+  createEmptyInvestigationDataset,
   createInitialInvestigationDataset,
   formatRupees,
   markStepComplete,
@@ -52,6 +53,7 @@ import {
 } from "@/lib/investigation-storage";
 import { buildComplaintFingerprint } from "@/lib/complaint-importer";
 import type { FraudGraphNodeType } from "@/lib/graph-intelligence-data";
+import { useAuth } from "@/components/cyber-sentinel/auth-context";
 
 export type InvestigationStage = "fraud-network" | "campaign-similarity" | "intelligence-sharing";
 
@@ -131,6 +133,19 @@ type InvestigationContextValue = {
     title: string;
     summary: string;
   }) => CentralEvidenceRecord;
+  registerEvidenceAsync: (input: {
+    complaintId: string;
+    indicatorId?: string;
+    type: string;
+    title: string;
+    summary: string;
+  }) => Promise<ApiResponse<CentralEvidenceRecord>>;
+  updateEvidenceVerificationAsync: (
+    evidenceId: string,
+    status: VerificationStatus,
+  ) => Promise<
+    ApiResponse<{ id: string; verificationStatus: VerificationStatus; custodyStatus: string }>
+  >;
   toggleEvidenceVerification: (evidenceId: string) => void;
   setEvidenceVerificationStatus: (evidenceId: string, status: VerificationStatus) => void;
   toggleIndicatorVerification: (indicatorIdOrValue: string) => void;
@@ -495,12 +510,18 @@ function applyDraftIngestion(
 }
 
 export function InvestigationProvider({ children }: { children: ReactNode }) {
+  const { officer, runtime } = useAuth();
+  const activeOfficerName = officer?.name ?? "SI. Karthik R";
   const [thread, setThread] = useState<InvestigationThread>(emptyThread);
   const [dataset, setDataset] = useState<InvestigationDataset>(() =>
-    createInitialInvestigationDataset(),
+    runtime.isLiveBackend ? createEmptyInvestigationDataset() : createInitialInvestigationDataset(),
   );
-  const [activeComplaintId, setActiveComplaintIdState] = useState<string>("DEMO-CC-0481");
-  const [activeIndicatorId, setActiveIndicatorIdState] = useState<string>("ind-upi-01");
+  const [activeComplaintId, setActiveComplaintIdState] = useState<string>(() =>
+    runtime.isLiveBackend ? "" : "DEMO-CC-0481",
+  );
+  const [activeIndicatorId, setActiveIndicatorIdState] = useState<string>(() =>
+    runtime.isLiveBackend ? "" : "ind-upi-01",
+  );
   const [isPersistedLocally, setIsPersistedLocally] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [hasHydrated, setHasHydrated] = useState(false);
@@ -508,8 +529,12 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
   const datasetRef = useRef<InvestigationDataset>(dataset);
   datasetRef.current = dataset;
 
-  // Hydrate persisted synthetic demo state from browser localStorage on client mount
+  // Hydrate persisted synthetic demo state ONLY in SYNTHETIC_DEMO mode (never mix into FASTAPI_BACKEND)
   useEffect(() => {
+    if (runtime.isLiveBackend) {
+      setHasHydrated(true);
+      return;
+    }
     const restored = loadPersistedInvestigationState();
     if (restored) {
       datasetRef.current = restored.dataset;
@@ -520,11 +545,11 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       setLastSavedAt(restored.savedAt);
     }
     setHasHydrated(true);
-  }, []);
+  }, [runtime.isLiveBackend]);
 
-  // Persist subsequent synthetic demo mutations to browser localStorage
+  // Persist subsequent synthetic demo mutations ONLY in SYNTHETIC_DEMO mode
   useEffect(() => {
-    if (!hasHydrated) return;
+    if (!hasHydrated || runtime.isLiveBackend) return;
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
@@ -538,7 +563,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       setIsPersistedLocally(true);
       setLastSavedAt(result.savedAt);
     }
-  }, [hasHydrated, activeComplaintId, activeIndicatorId, dataset]);
+  }, [hasHydrated, runtime.isLiveBackend, activeComplaintId, activeIndicatorId, dataset]);
 
   const focusCampaignInSimilarity = useCallback(
     (campaignId: string, campaignName: string, indicatorValue?: string) => {
@@ -637,6 +662,31 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return validation;
       }
 
+      // In FASTAPI_BACKEND mode, create strictly via POST /api/v1/complaints with zero synthetic fallback
+      if (runtime.isLiveBackend) {
+        const created = await investigationApi.createComplaint(draft);
+        if (!created.ok) return created;
+        setDataset((prev) => {
+          const withoutDup = prev.complaints.filter((c) => c.id !== created.data.id);
+          const next = {
+            ...prev,
+            complaints: [created.data, ...withoutDup],
+          };
+          datasetRef.current = next;
+          return next;
+        });
+        setActiveComplaintIdState(created.data.id);
+        return {
+          ok: true,
+          data: {
+            complaint: created.data,
+            extractedCount: validation.data.extractedPreview.length,
+          },
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs: created.latencyMs,
+        };
+      }
+
       const timestamp = nowLabel();
       const applied = applyDraftIngestion(datasetRef.current, draft, timestamp, 0);
 
@@ -645,6 +695,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
           ok: false,
           error:
             "Duplicate complaint detected: an identical district, category, loss, and narrative already exists in the centralized demo store.",
+          errorKind: "validation",
+          retryable: false,
           sourceMode: "SYNTHETIC_DEMO",
           latencyMs: validation.latencyMs,
         };
@@ -657,7 +709,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: true,
           data: { complaint: applied.record, extractedCount: applied.extractedCount },
-          sourceMode: "SYNTHETIC_DEMO",
+          sourceMode: validation.sourceMode,
           latencyMs: validation.latencyMs,
         };
       }
@@ -665,11 +717,13 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         error: "Unable to create synthetic complaint record.",
+        errorKind: "unknown",
+        retryable: true,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: validation.latencyMs,
       };
     },
-    [],
+    [runtime.isLiveBackend],
   );
 
   const ingestValidatedComplaintsBulk = useCallback(
@@ -909,6 +963,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: `Complaint ${complaintId} was not found in the centralized investigation store.`,
+          errorKind: "not_found",
+          retryable: false,
           sourceMode: "SYNTHETIC_DEMO",
           latencyMs: 0,
         };
@@ -1064,14 +1120,16 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: `Complaint ${complaintId} not found.`,
-          sourceMode: "SYNTHETIC_DEMO",
+          errorKind: "not_found",
+          retryable: false,
+          sourceMode: res.sourceMode,
           latencyMs: res.latencyMs,
         };
       }
       return {
         ok: true,
         data: updatedComplaint,
-        sourceMode: "SYNTHETIC_DEMO",
+        sourceMode: res.sourceMode,
         latencyMs: res.latencyMs,
       };
     },
@@ -1085,6 +1143,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: `Complaint ${complaintId} not found.`,
+          errorKind: "not_found",
+          retryable: false,
           sourceMode: "SYNTHETIC_DEMO",
           latencyMs: 0,
         };
@@ -1137,6 +1197,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: `Complaint ${complaintId} not found.`,
+          errorKind: "not_found",
+          retryable: false,
           sourceMode: "SYNTHETIC_DEMO",
           latencyMs: 0,
         };
@@ -1206,8 +1268,10 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         sha256: makeDemoHash(`${id}-${input.title}-${timestamp}`),
         custodyStatus: "Awaiting review",
         verificationStatus: "Simulated — Unverified",
-        officer: "SI. Karthik R",
+        officer: activeOfficerName,
         summary: input.summary,
+        recordOrigin: "SYNTHETIC_DEMO",
+        hashOrigin: "SYNTHETIC_DEMO",
       };
 
       setDataset((prev) => ({
@@ -1229,7 +1293,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
           {
             id: `AUD-${Date.now()}`,
             time: timestamp,
-            officer: "SI. Karthik R",
+            officer: activeOfficerName,
             action: `Evidence registered (${input.type})`,
             target: id,
             complaintId: input.complaintId,
@@ -1240,7 +1304,95 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       }));
       return record;
     },
-    [],
+    [activeOfficerName],
+  );
+
+  const registerEvidenceAsync = useCallback(
+    async (input: {
+      complaintId: string;
+      indicatorId?: string;
+      type: string;
+      title: string;
+      summary: string;
+    }): Promise<ApiResponse<CentralEvidenceRecord>> => {
+      const res = await investigationApi.registerEvidence({
+        ...input,
+        officerName: activeOfficerName,
+      });
+      if (!res.ok) return res;
+
+      const record = res.data;
+      const timestamp = nowLabel();
+      setDataset((prev) => ({
+        ...prev,
+        evidence: [record, ...prev.evidence],
+        indicators: input.indicatorId
+          ? prev.indicators.map((ind) =>
+              ind.id === input.indicatorId
+                ? { ...ind, evidenceIds: [...ind.evidenceIds, record.id] }
+                : ind,
+            )
+          : prev.indicators,
+        complaints: prev.complaints.map((c) =>
+          c.id === input.complaintId
+            ? { ...c, completedSteps: markStepComplete(c.completedSteps, "evidence") }
+            : c,
+        ),
+        auditLog: [
+          {
+            id: `AUD-${Date.now()}`,
+            time: timestamp,
+            officer: activeOfficerName,
+            action: `Evidence registered (${input.type}${record.hashOrigin === "SERVER_GENERATED" ? " · Server SHA-256" : " · Demo Hash"})`,
+            target: record.id,
+            complaintId: input.complaintId,
+            result: "Success",
+          },
+          ...prev.auditLog,
+        ],
+      }));
+      return res;
+    },
+    [activeOfficerName],
+  );
+
+  const updateEvidenceVerificationAsync = useCallback(
+    async (
+      evidenceId: string,
+      status: VerificationStatus,
+    ): Promise<
+      ApiResponse<{ id: string; verificationStatus: VerificationStatus; custodyStatus: string }>
+    > => {
+      const res = await investigationApi.updateEvidenceVerification(evidenceId, status);
+      if (!res.ok) return res;
+
+      const timestamp = nowLabel();
+      setDataset((prev) => ({
+        ...prev,
+        evidence: prev.evidence.map((ev) =>
+          ev.id === evidenceId
+            ? {
+                ...ev,
+                custodyStatus: res.data.custodyStatus,
+                verificationStatus: res.data.verificationStatus,
+              }
+            : ev,
+        ),
+        auditLog: [
+          {
+            id: `AUD-${Date.now()}`,
+            time: timestamp,
+            officer: activeOfficerName,
+            action: `Evidence status set to ${res.data.verificationStatus}`,
+            target: evidenceId,
+            result: "Success",
+          },
+          ...prev.auditLog,
+        ],
+      }));
+      return res;
+    },
+    [activeOfficerName],
   );
 
   const setEvidenceVerificationStatus = useCallback(
@@ -1503,6 +1655,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: `Complaint ${complaintId} not found.`,
+          errorKind: "not_found",
+          retryable: false,
           sourceMode: "SYNTHETIC_DEMO",
           latencyMs: 0,
         };
@@ -1603,6 +1757,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
   );
 
   const resetDemoDataset = useCallback(() => {
+    // Demo reset must NEVER affect or clear backend records in FASTAPI_BACKEND mode
+    if (runtime.isLiveBackend) return;
     skipNextPersistRef.current = true;
     clearPersistedInvestigationState();
     const fresh = createInitialInvestigationDataset();
@@ -1613,7 +1769,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
     setThread(emptyThread);
     setIsPersistedLocally(false);
     setLastSavedAt(null);
-  }, []);
+  }, [runtime.isLiveBackend]);
 
   const value = useMemo<InvestigationContextValue>(
     () => ({
@@ -1642,6 +1798,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       runPaymentReview,
       runRiskScoring,
       registerEvidence,
+      registerEvidenceAsync,
+      updateEvidenceVerificationAsync,
       toggleEvidenceVerification,
       setEvidenceVerificationStatus,
       toggleIndicatorVerification,
@@ -1671,6 +1829,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       lastSavedAt,
       recordOfficerVerification,
       registerEvidence,
+      registerEvidenceAsync,
       resetDemoDataset,
       runCorrelation,
       runPaymentReview,
@@ -1684,6 +1843,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       thread,
       toggleEvidenceVerification,
       toggleIndicatorVerification,
+      updateEvidenceVerificationAsync,
       validateDraft,
     ],
   );
@@ -1723,6 +1883,8 @@ const noopFallback: InvestigationContextValue = {
   ingestValidatedComplaint: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
@@ -1735,28 +1897,52 @@ const noopFallback: InvestigationContextValue = {
   runCorrelation: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
   runWebsiteReview: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
   runPaymentReview: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
   runRiskScoring: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
   registerEvidence: () => defaultDataset.evidence[0]!,
+  registerEvidenceAsync: async () => ({
+    ok: false,
+    error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
+    sourceMode: "SYNTHETIC_DEMO",
+    latencyMs: 0,
+  }),
+  updateEvidenceVerificationAsync: async () => ({
+    ok: false,
+    error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
+    sourceMode: "SYNTHETIC_DEMO",
+    latencyMs: 0,
+  }),
   toggleEvidenceVerification: () => {},
   setEvidenceVerificationStatus: () => {},
   toggleIndicatorVerification: () => {},
@@ -1766,6 +1952,8 @@ const noopFallback: InvestigationContextValue = {
   generateReport: async () => ({
     ok: false,
     error: "Provider not mounted",
+    errorKind: "unknown",
+    retryable: false,
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
@@ -1916,6 +2104,7 @@ function statusToneClasses(status: VerificationStatus): string {
 }
 
 export function WorkflowPipelineBar({ currentStep }: { currentStep: WorkflowStepId }) {
+  const { runtime } = useAuth();
   const { dataset, activeComplaint, setActiveComplaintId, isPersistedLocally, resetDemoDataset } =
     useInvestigation();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1961,49 +2150,60 @@ export function WorkflowPipelineBar({ currentStep }: { currentStep: WorkflowStep
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            title={LOCAL_PERSISTENCE_NOTICE}
+            title={
+              runtime.isLiveBackend
+                ? `Connected store: ${runtime.apiBaseUrl}`
+                : LOCAL_PERSISTENCE_NOTICE
+            }
             className="inline-flex items-center gap-1 rounded-md border border-[#DCE4F0] bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#475569]"
           >
             <Database className="size-3 text-[#1D5AC7]" aria-hidden="true" />
-            <span>{isPersistedLocally ? "Local Demo Storage" : "Session Demo"}</span>
+            <span>
+              {runtime.isLiveBackend
+                ? "FastAPI Backend Store"
+                : isPersistedLocally
+                  ? "Local Demo Storage"
+                  : "Session Demo"}
+            </span>
           </span>
 
           <span className="text-[11px] font-medium text-[#5B6B82]">
             {activeComplaint.completedSteps.length} / {WORKFLOW_STEPS.length} stages completed
           </span>
 
-          {confirmReset ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#FCA5A5] bg-[#FEF2F2] px-2 py-0.5 text-[11px]">
-              <span className="font-semibold text-[#B91C1C]">Reset demo?</span>
+          {!runtime.isLiveBackend &&
+            (confirmReset ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#FCA5A5] bg-[#FEF2F2] px-2 py-0.5 text-[11px]">
+                <span className="font-semibold text-[#B91C1C]">Reset demo?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetDemoDataset();
+                    setConfirmReset(false);
+                  }}
+                  className="rounded bg-[#DC2626] px-1.5 py-0.5 text-[10.5px] font-bold text-white hover:bg-[#B91C1C]"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[#475569] hover:bg-white"
+                >
+                  Cancel
+                </button>
+              </span>
+            ) : (
               <button
                 type="button"
-                onClick={() => {
-                  resetDemoDataset();
-                  setConfirmReset(false);
-                }}
-                className="rounded bg-[#DC2626] px-1.5 py-0.5 text-[10.5px] font-bold text-white hover:bg-[#B91C1C]"
+                onClick={() => setConfirmReset(true)}
+                aria-label="Reset Demo Environment"
+                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#334155] transition-colors hover:border-[#94A3B8] hover:bg-[#F1F5F9]"
               >
-                Confirm
+                <RotateCcw className="size-3" aria-hidden="true" />
+                <span>Reset Demo Environment</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[#475569] hover:bg-white"
-              >
-                Cancel
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              aria-label="Reset Demo Environment"
-              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#334155] transition-colors hover:border-[#94A3B8] hover:bg-[#F1F5F9]"
-            >
-              <RotateCcw className="size-3" aria-hidden="true" />
-              <span>Reset Demo Environment</span>
-            </button>
-          )}
+            ))}
         </div>
       </div>
 

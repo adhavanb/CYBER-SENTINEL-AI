@@ -1,0 +1,2861 @@
+{
+  "meta": {
+    "schemaVersion": "1.0.0",
+    "source": "src/lib/investigation-model.ts + src/lib/investigation-api.ts",
+    "provenance": "SYNTHETIC_DEMO",
+    "disclaimer": "SYNTHETIC DEMO DATA — FICTIONAL INFORMATION, NOT REAL POLICE EVIDENCE.",
+    "containsRealVictimData": false,
+    "counts": {
+      "officers": 4,
+      "complaints": 10,
+      "indicators": 10,
+      "complaintIndicators": 18,
+      "campaigns": 3,
+      "behaviouralCampaigns": 4,
+      "similarityEdges": 5,
+      "fraudNodes": 18,
+      "fraudEdges": 20,
+      "evidence": 10,
+      "websiteInvestigations": 3,
+      "paymentAnalyses": 10,
+      "riskAssessments": 9,
+      "officerVerifications": 1,
+      "intelligenceNodes": 7,
+      "intelligenceEdges": 8,
+      "crossLevelFlows": 7,
+      "reports": 0,
+      "auditLogs": 4
+    },
+    "dashboardSummary": {
+      "totalComplaints": 10,
+      "totalLossNumeric": 2332500,
+      "totalLossFormatted": "₹23.3 L",
+      "newTodayCount": 2,
+      "suspiciousWebsitesCount": 2
+    }
+  },
+  "officers": [
+    {
+      "id": "off-karthik-r",
+      "name": "SI. Karthik R",
+      "badgeNumber": "TN-CCW-1042",
+      "designation": "Sub-Inspector of Police",
+      "role": "Investigating Officer",
+      "unit": "Erode Cyber Crime PS",
+      "district": "Erode",
+      "email": "karthik.r@tnpolice-demo.invalid",
+      "sourceMode": "SYNTHETIC_DEMO"
+    },
+    {
+      "id": "off-divya-s",
+      "name": "Inspector Divya S",
+      "badgeNumber": "TN-CCW-0814",
+      "designation": "Inspector of Police",
+      "role": "Supervisory Inspector",
+      "unit": "Chennai Cyber Crime Wing",
+      "district": "Chennai",
+      "email": "divya.s@tnpolice-demo.invalid",
+      "sourceMode": "SYNTHETIC_DEMO"
+    },
+    {
+      "id": "off-arjun-m",
+      "name": "Inspector Arjun M",
+      "badgeNumber": "TN-CCW-0921",
+      "designation": "Inspector of Police",
+      "role": "Senior Investigator",
+      "unit": "Coimbatore District Unit",
+      "district": "Coimbatore",
+      "email": "arjun.m@tnpolice-demo.invalid",
+      "sourceMode": "SYNTHETIC_DEMO"
+    },
+    {
+      "id": "off-priya-n",
+      "name": "SI. Priya N",
+      "badgeNumber": "TN-CCW-1108",
+      "designation": "Sub-Inspector of Police",
+      "role": "Intelligence Officer",
+      "unit": "State HQ Intelligence Cell",
+      "district": "Chennai",
+      "email": "priya.n@tnpolice-demo.invalid",
+      "sourceMode": "SYNTHETIC_DEMO"
+    }
+  ],
+  "campaigns": [
+    {
+      "id": "CL-103",
+      "name": "Investment Scam Syndicate",
+      "summary": "Fictional cluster linking five complaints through a shared UPI handle, shared contact phone, investment portal domain, and messaging channel.",
+      "complaintCount": 5,
+      "primaryIndicatorId": "ind-upi-01",
+      "districts": [
+        "Erode",
+        "Coimbatore",
+        "Chennai"
+      ],
+      "risk": "High"
+    },
+    {
+      "id": "CL-117",
+      "name": "Fake Trading Portal Wave",
+      "summary": "Fictional cluster connecting three complaints via shared phone outreach, secondary trading domain, and shared payment/SSL infrastructure.",
+      "complaintCount": 3,
+      "primaryIndicatorId": "ind-phone-01",
+      "districts": [
+        "Salem",
+        "Erode",
+        "Madurai"
+      ],
+      "risk": "High"
+    },
+    {
+      "id": "CL-125",
+      "name": "Executive Impersonation Alerts",
+      "summary": "Fictional cluster with two complaints sharing a spoofed contact email, WhatsApp outreach handle, and common nameserver.",
+      "complaintCount": 2,
+      "primaryIndicatorId": "ind-email-01",
+      "districts": [
+        "Coimbatore",
+        "Vellore"
+      ],
+      "risk": "Medium"
+    }
+  ],
+  "behaviouralCampaigns": [
+    {
+      "id": "CL-103",
+      "name": "Investment Scam Syndicate",
+      "category": "Fake Institutional Equity & IPO Allocation",
+      "complaintCount": 14,
+      "indicatorCount": 6,
+      "districts": [
+        "Erode",
+        "Coimbatore",
+        "Chennai"
+      ],
+      "primaryIndicator": "demo.sender@upi.invalid",
+      "status": "Active Pattern",
+      "risk": "High",
+      "lastActivity": "19 Apr 2026"
+    },
+    {
+      "id": "CL-117",
+      "name": "Fake Trading Portal Wave",
+      "category": "Simulated Margin & VIP Trading Desk",
+      "complaintCount": 11,
+      "indicatorCount": 5,
+      "districts": [
+        "Salem",
+        "Erode",
+        "Madurai"
+      ],
+      "primaryIndicator": "+91 90000 00142",
+      "status": "Active Pattern",
+      "risk": "High",
+      "lastActivity": "19 Apr 2026"
+    },
+    {
+      "id": "CL-125",
+      "name": "Executive Impersonation Alerts",
+      "category": "Urgent Account & KYC Settlement Prompt",
+      "complaintCount": 8,
+      "indicatorCount": 4,
+      "districts": [
+        "Coimbatore",
+        "Vellore"
+      ],
+      "primaryIndicator": "portal-review.example.net",
+      "status": "Under Review",
+      "risk": "Medium",
+      "lastActivity": "18 Apr 2026"
+    },
+    {
+      "id": "CL-131",
+      "name": "Prepaid Task Commission Wave",
+      "category": "Tiered Rating & Rebate Transfer",
+      "complaintCount": 6,
+      "indicatorCount": 3,
+      "districts": [
+        "Salem",
+        "Tiruchirappalli"
+      ],
+      "primaryIndicator": "192.0.2.41",
+      "status": "Monitoring",
+      "risk": "Low",
+      "lastActivity": "17 Apr 2026"
+    }
+  ],
+  "similarityEdges": [
+    {
+      "id": "sim-cl103-cl117",
+      "source": "CL-103",
+      "target": "CL-117",
+      "similarityScore": 87,
+      "languageSimilarity": 90,
+      "urgencyPhrases": 92,
+      "messageStructure": 88,
+      "timingEvidence": "Available",
+      "timingDetail": "Verified from captured message dispatch metadata (09:15–11:40 IST burst alignment across 4 sessions). Citizen complaint filing times are strictly excluded.",
+      "confidence": "High",
+      "sourceExcerpt": "Dear Investor, your institutional VIP desk slot is approved for today's block allocation. Complete KYC transfer within 15 minutes to lock the guaranteed 18% weekly return before the settlement window closes.",
+      "targetExcerpt": "Hello Member, our institutional VIP desk has reserved your margin tier. Please complete KYC transfer within 15 minutes via the desk link to activate your guaranteed 18% weekly return before the settlement window closes.",
+      "matchedPhrases": [
+        "institutional VIP desk",
+        "complete KYC transfer within 15 minutes",
+        "guaranteed 18% weekly return",
+        "settlement window closes"
+      ],
+      "sharedIndicatorForRegionalTrace": "demo.sender@upi.invalid"
+    },
+    {
+      "id": "sim-cl103-cl125",
+      "source": "CL-103",
+      "target": "CL-125",
+      "similarityScore": 74,
+      "languageSimilarity": 78,
+      "urgencyPhrases": 76,
+      "messageStructure": 71,
+      "timingEvidence": "Unavailable",
+      "timingDetail": "Timing evidence: Unavailable — CL-125 submissions contain only citizen complaint filing timestamps, which are never treated as scammer activity time.",
+      "confidence": "Medium",
+      "sourceExcerpt": "Final reminder: verify your beneficiary profile on the official review portal immediately. Unverified accounts will face temporary freeze after the settlement window closes.",
+      "targetExcerpt": "Urgent notice: verify your beneficiary profile using the attached official review portal immediately to avoid a temporary freeze when the settlement window closes today.",
+      "matchedPhrases": [
+        "verify your beneficiary profile",
+        "official review portal immediately",
+        "temporary freeze",
+        "settlement window closes"
+      ],
+      "sharedIndicatorForRegionalTrace": "portal-review.example.net"
+    },
+    {
+      "id": "sim-cl117-cl125",
+      "source": "CL-117",
+      "target": "CL-125",
+      "similarityScore": 71,
+      "languageSimilarity": 73,
+      "urgencyPhrases": 75,
+      "messageStructure": 68,
+      "timingEvidence": "Unavailable",
+      "timingDetail": "Timing evidence: Unavailable — screenshot-only captures lack verifiable dispatch headers; complaint reporting time is never substituted.",
+      "confidence": "Medium",
+      "sourceExcerpt": "Action required now: confirm your desk verification code and reply with payment reference screenshot so compliance can clear your pending withdrawal queue.",
+      "targetExcerpt": "Action required now: confirm your desk verification code on the portal and upload your payment reference screenshot immediately to clear the pending withdrawal queue.",
+      "matchedPhrases": [
+        "Action required now",
+        "confirm your desk verification code",
+        "payment reference screenshot",
+        "pending withdrawal queue"
+      ],
+      "sharedIndicatorForRegionalTrace": "+91 90000 00142"
+    },
+    {
+      "id": "sim-cl117-cl131",
+      "source": "CL-117",
+      "target": "CL-131",
+      "similarityScore": 62,
+      "languageSimilarity": 65,
+      "urgencyPhrases": 68,
+      "messageStructure": 57,
+      "timingEvidence": "Unavailable",
+      "timingDetail": "Timing evidence: Unavailable — no verified sender dispatch headers available for CL-131.",
+      "confidence": "Low",
+      "sourceExcerpt": "Complete the next merchant settlement step today to unlock your bonus commission tier and instant payout confirmation.",
+      "targetExcerpt": "Finish your prepaid task round now to unlock your bonus commission tier and receive instant payout confirmation in your wallet.",
+      "matchedPhrases": [
+        "unlock your bonus commission tier",
+        "instant payout confirmation"
+      ],
+      "sharedIndicatorForRegionalTrace": "192.0.2.41"
+    },
+    {
+      "id": "sim-cl103-cl131",
+      "source": "CL-103",
+      "target": "CL-131",
+      "similarityScore": 56,
+      "languageSimilarity": 58,
+      "urgencyPhrases": 61,
+      "messageStructure": 52,
+      "timingEvidence": "Unavailable",
+      "timingDetail": "Timing evidence: Unavailable — missing raw transport timestamps; filing timestamps excluded.",
+      "confidence": "Low",
+      "sourceExcerpt": "Respond within 15 minutes with your transfer screenshot so our support coordinator can credit your account.",
+      "targetExcerpt": "Reply within 15 minutes with the transfer screenshot so the task coordinator can release your rebate.",
+      "matchedPhrases": [
+        "within 15 minutes",
+        "transfer screenshot"
+      ],
+      "sharedIndicatorForRegionalTrace": "192.0.2.41"
+    }
+  ],
+  "complaints": [
+    {
+      "id": "DEMO-CC-0481",
+      "date": "12 Apr 2026",
+      "district": "Erode",
+      "category": "Investment scam",
+      "loss": "₹4,80,000",
+      "lossNumeric": 480000,
+      "status": "Under investigation",
+      "priority": "High",
+      "assignedTo": "SI. Karthik R",
+      "campaignId": "CL-103",
+      "narrative": "Fictional complainant in Erode reported joining a high-return trading portal (portal-review.example.net) after receiving an onboarding call from +91 90000 00142 and transferring ₹4,80,000 to demo.sender@upi.invalid.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "website",
+        "payment",
+        "risk",
+        "fraud-network",
+        "behavioural-similarity",
+        "intelligence-network",
+        "evidence"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Initial UPI transfer receipt and portal capture archived under EVD-DEMO-140 and EVD-DEMO-142."
+      ],
+      "websiteFinding": {
+        "url": "https://portal-review.example.net/vip-desk",
+        "domain": "portal-review.example.net",
+        "httpStatus": "200 · Synthetic capture",
+        "redirectChain": "1 hop → signin-check.example.invalid",
+        "sslStatus": "Wildcard TLS present (unverified issuer)",
+        "suspiciousForms": 2,
+        "ipAddress": "192.0.2.41",
+        "nameserver": "ns1.demo-host.invalid",
+        "registrar": "Sample Registrar Ltd. (Demo)",
+        "urgencySignals": [
+          "Urgent VIP allotment closes within 30 minutes",
+          "Account KYC & bank credential capture form present"
+        ],
+        "reviewedAt": "15 Apr 2026, 10:42 AM",
+        "findingOrigin": "Simulated — Unverified"
+      },
+      "paymentFindings": [
+        {
+          "id": "PAY-0481-1",
+          "referenceType": "UPI ID",
+          "value": "demo.sender@upi.invalid",
+          "gatewayName": "Unverified UPI Handle (Demo)",
+          "reportedAmount": "₹4,80,000",
+          "repeatedCount": 5,
+          "verificationStatus": "Officer Verified (Demo)"
+        },
+        {
+          "id": "PAY-0481-2",
+          "referenceType": "Payment Gateway",
+          "value": "PayFast-Demo Gateway",
+          "gatewayName": "PayFast-Demo Aggregator",
+          "reportedAmount": "₹1,20,000 (initial deposit)",
+          "repeatedCount": 2,
+          "verificationStatus": "Simulated — Unverified"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 84,
+        "websiteRisk": 78,
+        "paymentRisk": 88,
+        "confidencePct": 82,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Repeated UPI handle across 5 complaints",
+            "score": 90,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-140 · Payment receipt extract",
+            "confidence": "High"
+          },
+          {
+            "label": "Shared outreach phone across clusters",
+            "score": 84,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-144 · Call & chat metadata",
+            "confidence": "High"
+          },
+          {
+            "label": "Urgency language & credential form on landing page",
+            "score": 78,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-142 · Web capture",
+            "confidence": "Medium"
+          },
+          {
+            "label": "Shared proxy IP / commercial nameserver",
+            "score": 42,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-141 · Passive DNS snapshot",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "18 Apr 2026, 06:55 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0482",
+      "date": "14 Apr 2026",
+      "district": "Coimbatore",
+      "category": "Investment scam",
+      "loss": "₹2,35,000",
+      "lossNumeric": 235000,
+      "status": "Under investigation",
+      "priority": "High",
+      "assignedTo": "SI. Karthik R",
+      "campaignId": "CL-103",
+      "narrative": "Fictional complainant in Coimbatore reported WhatsApp onboarding from +91 90000 00142 followed by UPI transfers via PayFast-Demo Gateway to demo.sender@upi.invalid.",
+      "intakeChannel": "Demo CSV Upload (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "payment",
+        "risk",
+        "fraud-network"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Linked to CL-103 through shared UPI handle and outreach phone number."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [
+        {
+          "id": "PAY-0482-1",
+          "referenceType": "UPI ID",
+          "value": "demo.sender@upi.invalid",
+          "gatewayName": "Unverified UPI Handle (Demo)",
+          "reportedAmount": "₹2,35,000",
+          "repeatedCount": 5,
+          "verificationStatus": "Officer Verified (Demo)"
+        },
+        {
+          "id": "PAY-0482-2",
+          "referenceType": "Payment Gateway",
+          "value": "PayFast-Demo Gateway",
+          "gatewayName": "PayFast-Demo Aggregator",
+          "reportedAmount": "₹2,35,000",
+          "repeatedCount": 2,
+          "verificationStatus": "Simulated — Unverified"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 80,
+        "websiteRisk": 60,
+        "paymentRisk": 86,
+        "confidencePct": 79,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Shared UPI handle (5 complaints)",
+            "score": 88,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-140",
+            "confidence": "High"
+          },
+          {
+            "label": "Shared outreach phone (3 complaints)",
+            "score": 82,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-144",
+            "confidence": "High"
+          },
+          {
+            "label": "Shared payment gateway redirect",
+            "score": 48,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-148",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "18 Apr 2026, 05:10 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0483",
+      "date": "15 Apr 2026",
+      "district": "Chennai",
+      "category": "Investment scam",
+      "loss": "₹3,10,000",
+      "lossNumeric": 310000,
+      "status": "Under investigation",
+      "priority": "High",
+      "assignedTo": "Inspector Meena S",
+      "campaignId": "CL-103",
+      "narrative": "Fictional complainant in Chennai accessed portal-review.example.net and transferred ₹3,10,000 to demo.sender@upi.invalid.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "website",
+        "payment",
+        "risk"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Portal domain resolves to 192.0.2.41 under ns1.demo-host.invalid."
+      ],
+      "websiteFinding": {
+        "url": "https://portal-review.example.net/register",
+        "domain": "portal-review.example.net",
+        "httpStatus": "200 · Synthetic capture",
+        "redirectChain": "Direct",
+        "sslStatus": "Present · unverified",
+        "suspiciousForms": 2,
+        "ipAddress": "192.0.2.41",
+        "nameserver": "ns1.demo-host.invalid",
+        "registrar": "Sample Registrar Ltd. (Demo)",
+        "urgencySignals": [
+          "Instant bonus tier expires in 15 minutes"
+        ],
+        "reviewedAt": "16 Apr 2026, 11:20 AM",
+        "findingOrigin": "Simulated — Unverified"
+      },
+      "paymentFindings": [
+        {
+          "id": "PAY-0483-1",
+          "referenceType": "UPI ID",
+          "value": "demo.sender@upi.invalid",
+          "gatewayName": "Unverified UPI Handle (Demo)",
+          "reportedAmount": "₹3,10,000",
+          "repeatedCount": 5,
+          "verificationStatus": "Officer Verified (Demo)"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 79,
+        "websiteRisk": 78,
+        "paymentRisk": 82,
+        "confidencePct": 76,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Shared UPI payment target",
+            "score": 86,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-140",
+            "confidence": "High"
+          },
+          {
+            "label": "Flagged investment portal domain",
+            "score": 74,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-142",
+            "confidence": "Medium"
+          }
+        ],
+        "computedAt": "17 Apr 2026, 12:15 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0484",
+      "date": "16 Apr 2026",
+      "district": "Erode",
+      "category": "Investment scam",
+      "loss": "₹1,45,000",
+      "lossNumeric": 145000,
+      "status": "Awaiting evidence",
+      "priority": "Medium",
+      "assignedTo": "SI. Karthik R",
+      "campaignId": "CL-103",
+      "narrative": "Fictional complainant in Erode reported paying ₹1,45,000 to demo.sender@upi.invalid after clicking a referral link resolving to 192.0.2.41.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Awaiting bank statement annexure from complainant in demo workflow."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [
+        {
+          "id": "PAY-0484-1",
+          "referenceType": "UPI ID",
+          "value": "demo.sender@upi.invalid",
+          "gatewayName": "Unverified UPI Handle (Demo)",
+          "reportedAmount": "₹1,45,000",
+          "repeatedCount": 5,
+          "verificationStatus": "Officer Verified (Demo)"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 72,
+        "websiteRisk": 52,
+        "paymentRisk": 80,
+        "confidencePct": 71,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Shared UPI handle across CL-103",
+            "score": 84,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-140",
+            "confidence": "High"
+          },
+          {
+            "label": "Shared proxy IP infrastructure",
+            "score": 44,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-141",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "17 Apr 2026, 04:40 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0485",
+      "date": "17 Apr 2026",
+      "district": "Chennai",
+      "category": "Investment scam",
+      "loss": "₹5,20,000",
+      "lossNumeric": 520000,
+      "status": "Under investigation",
+      "priority": "High",
+      "assignedTo": "HC. Vignesh K",
+      "campaignId": "CL-103",
+      "narrative": "Fictional complainant added to Telegram channel t.me/invest_demo_01 and persuaded to send ₹5,20,000 to demo.sender@upi.invalid.",
+      "intakeChannel": "Demo CSV Upload (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "payment",
+        "risk"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Telegram message archive saved under EVD-DEMO-145."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [
+        {
+          "id": "PAY-0485-1",
+          "referenceType": "UPI ID",
+          "value": "demo.sender@upi.invalid",
+          "gatewayName": "Unverified UPI Handle (Demo)",
+          "reportedAmount": "₹5,20,000",
+          "repeatedCount": 5,
+          "verificationStatus": "Officer Verified (Demo)"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 81,
+        "websiteRisk": 55,
+        "paymentRisk": 89,
+        "confidencePct": 78,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Repeated UPI handle (5 complaints)",
+            "score": 89,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-140",
+            "confidence": "High"
+          },
+          {
+            "label": "Telegram investment channel script",
+            "score": 74,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-145",
+            "confidence": "Medium"
+          }
+        ],
+        "computedAt": "18 Apr 2026, 09:00 AM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0486",
+      "date": "18 Apr 2026",
+      "district": "Salem",
+      "category": "Fake trading portal",
+      "loss": "₹1,90,000",
+      "lossNumeric": 190000,
+      "status": "Under investigation",
+      "priority": "High",
+      "assignedTo": "Inspector Meena S",
+      "campaignId": "CL-117",
+      "narrative": "Fictional complainant in Salem clicked Instagram ad @trade_boost_demo, received calls from +91 90000 00142, and accessed a portal presenting CN=*.demo-portal.invalid.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "website",
+        "risk"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Cross-cluster phone bridge observed with CL-103 via +91 90000 00142."
+      ],
+      "websiteFinding": {
+        "url": "https://trade-vip.demo-portal.invalid",
+        "domain": "trade-vip.demo-portal.invalid",
+        "httpStatus": "200 · Synthetic capture",
+        "redirectChain": "1 hop",
+        "sslStatus": "Shared wildcard cert CN=*.demo-portal.invalid",
+        "suspiciousForms": 1,
+        "ipAddress": "198.51.100.24",
+        "nameserver": "ns2.demo-host.invalid",
+        "registrar": "Demo Trade Registrar (Synthetic)",
+        "urgencySignals": [
+          "VIP trading slot confirmation required immediately"
+        ],
+        "reviewedAt": "19 Apr 2026, 02:30 PM",
+        "findingOrigin": "Simulated — Unverified"
+      },
+      "paymentFindings": [
+        {
+          "id": "PAY-0486-1",
+          "referenceType": "Payment Link",
+          "value": "paylink-demo.example.net",
+          "gatewayName": "PayFast-Demo Aggregator",
+          "reportedAmount": "₹1,90,000",
+          "repeatedCount": 2,
+          "verificationStatus": "Simulated — Unverified"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 76,
+        "websiteRisk": 72,
+        "paymentRisk": 74,
+        "confidencePct": 75,
+        "category": "Elevated",
+        "factors": [
+          {
+            "label": "Cross-cluster phone overlap (+91 90000 00142)",
+            "score": 85,
+            "severity": "High",
+            "evidenceSource": "EVD-DEMO-144",
+            "confidence": "High"
+          },
+          {
+            "label": "Shared wildcard TLS certificate",
+            "score": 52,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-147",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "19 Apr 2026, 04:15 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0487",
+      "date": "19 Apr 2026",
+      "district": "Madurai",
+      "category": "Fake trading portal",
+      "loss": "₹2,75,000",
+      "lossNumeric": 275000,
+      "status": "Awaiting evidence",
+      "priority": "Medium",
+      "assignedTo": "Inspector Meena S",
+      "campaignId": "CL-117",
+      "narrative": "Fictional complainant in Madurai reported depositing ₹2,75,000 through PayFast-Demo Gateway on a portal using CN=*.demo-portal.invalid.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "payment"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Gateway redirect log preserved under EVD-DEMO-148."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [
+        {
+          "id": "PAY-0487-1",
+          "referenceType": "Payment Gateway",
+          "value": "PayFast-Demo Gateway",
+          "gatewayName": "PayFast-Demo Aggregator",
+          "reportedAmount": "₹2,75,000",
+          "repeatedCount": 2,
+          "verificationStatus": "Simulated — Unverified"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 63,
+        "websiteRisk": 60,
+        "paymentRisk": 66,
+        "confidencePct": 62,
+        "category": "Moderate",
+        "factors": [
+          {
+            "label": "Shared gateway redirect",
+            "score": 58,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-148",
+            "confidence": "Low"
+          },
+          {
+            "label": "Shared wildcard TLS fingerprint",
+            "score": 54,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-147",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "19 Apr 2026, 05:30 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0488",
+      "date": "18 Apr 2026",
+      "district": "Coimbatore",
+      "category": "Executive impersonation",
+      "loss": "₹95,000",
+      "lossNumeric": 95000,
+      "status": "New",
+      "priority": "Medium",
+      "assignedTo": "HC. Vignesh K",
+      "campaignId": "CL-125",
+      "narrative": "Fictional complainant received an urgent vendor transfer email from analyst@example.invalid referencing a portal hosted on ns1.demo-host.invalid.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Email SMTP headers awaiting hash verification under EVD-DEMO-139."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [
+        {
+          "id": "PAY-0488-1",
+          "referenceType": "Bank Reference",
+          "value": "DEMO-REF-000488",
+          "gatewayName": "Unverified IMPS Reference (Demo)",
+          "reportedAmount": "₹95,000",
+          "repeatedCount": 1,
+          "verificationStatus": "Simulated — Unverified"
+        }
+      ],
+      "riskAssessment": {
+        "compositeScore": 54,
+        "websiteRisk": 48,
+        "paymentRisk": 58,
+        "confidencePct": 56,
+        "category": "Moderate",
+        "factors": [
+          {
+            "label": "Spoofed executive email sender",
+            "score": 64,
+            "severity": "Medium",
+            "evidenceSource": "EVD-DEMO-139",
+            "confidence": "Medium"
+          },
+          {
+            "label": "Shared commercial nameserver",
+            "score": 36,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-137",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "18 Apr 2026, 05:00 PM",
+        "origin": "Simulated — Unverified"
+      }
+    },
+    {
+      "id": "DEMO-CC-0489",
+      "date": "19 Apr 2026",
+      "district": "Vellore",
+      "category": "Executive impersonation",
+      "loss": "₹64,000",
+      "lossNumeric": 64000,
+      "status": "New",
+      "priority": "Low",
+      "assignedTo": "Unassigned",
+      "campaignId": "CL-125",
+      "narrative": "Fictional finance assistant in Vellore reported a follow-up urgent voucher email from analyst@example.invalid.",
+      "intakeChannel": "Demo CSV Upload (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation"
+      ],
+      "verificationStatus": "Simulated — Unverified",
+      "officerNotes": [
+        "Queued for indicator extraction and officer verification."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [],
+      "riskAssessment": null
+    },
+    {
+      "id": "DEMO-CC-0490",
+      "date": "19 Apr 2026",
+      "district": "Salem",
+      "category": "Delivery fee phishing",
+      "loss": "₹18,500",
+      "lossNumeric": 18500,
+      "status": "Resolved",
+      "priority": "Low",
+      "assignedTo": "SI. Karthik R",
+      "campaignId": "CL-131",
+      "narrative": "Fictional complainant in Salem received an SMS parcel-redelivery link; reviewed and closed after officer verification in demo.",
+      "intakeChannel": "Demo Intake Portal (Synthetic)",
+      "completedSteps": [
+        "upload",
+        "validation",
+        "extraction",
+        "correlation",
+        "website",
+        "payment",
+        "risk",
+        "fraud-network",
+        "behavioural-similarity",
+        "intelligence-network",
+        "evidence",
+        "verification",
+        "report"
+      ],
+      "verificationStatus": "Officer Verified (Demo)",
+      "verifiedBy": "SI. Karthik R",
+      "verifiedAt": "19 Apr 2026, 06:10 PM",
+      "officerNotes": [
+        "Verified and documented as low-overlap delivery phishing template (CL-131)."
+      ],
+      "websiteFinding": null,
+      "paymentFindings": [],
+      "riskAssessment": {
+        "compositeScore": 39,
+        "websiteRisk": 42,
+        "paymentRisk": 34,
+        "confidencePct": 70,
+        "category": "Low",
+        "factors": [
+          {
+            "label": "Isolated parcel-fee SMS template",
+            "score": 39,
+            "severity": "Low",
+            "evidenceSource": "EVD-DEMO-141",
+            "confidence": "Low"
+          }
+        ],
+        "computedAt": "19 Apr 2026, 05:45 PM",
+        "origin": "Officer Verified (Demo)"
+      }
+    }
+  ],
+  "indicators": [
+    {
+      "id": "ind-upi-01",
+      "value": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "sourceComplaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0482",
+        "DEMO-CC-0483",
+        "DEMO-CC-0484",
+        "DEMO-CC-0485"
+      ],
+      "campaignId": "CL-103",
+      "risk": "High",
+      "confidence": "High",
+      "status": "Under Investigation",
+      "verificationStatus": "Officer Verified (Demo)",
+      "firstObserved": "12 Apr 2026, 10:24 AM",
+      "lastObserved": "18 Apr 2026, 06:40 PM",
+      "note": "Unverified fictional UPI handle appearing across 5 separate demo complaint payment receipts.",
+      "evidenceIds": [
+        "EVD-DEMO-140",
+        "EVD-DEMO-142",
+        "EVD-DEMO-145",
+        "EVD-DEMO-141"
+      ]
+    },
+    {
+      "id": "ind-phone-01",
+      "value": "+91 90000 00142",
+      "nodeType": "Phone",
+      "sourceComplaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0482",
+        "DEMO-CC-0486"
+      ],
+      "campaignId": "CL-103",
+      "risk": "High",
+      "confidence": "High",
+      "status": "Flagged for Review",
+      "verificationStatus": "Officer Verified (Demo)",
+      "firstObserved": "12 Apr 2026, 11:05 AM",
+      "lastObserved": "19 Apr 2026, 02:15 PM",
+      "note": "Fictional contact number reported across 3 complaints spanning CL-103 and CL-117.",
+      "evidenceIds": [
+        "EVD-DEMO-144"
+      ]
+    },
+    {
+      "id": "ind-domain-01",
+      "value": "portal-review.example.net",
+      "nodeType": "Domain/URL",
+      "sourceComplaintIds": [
+        "DEMO-CC-0483"
+      ],
+      "campaignId": "CL-103",
+      "risk": "High",
+      "confidence": "Medium",
+      "status": "Under Investigation",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "12 Apr 2026, 10:31 AM",
+      "lastObserved": "17 Apr 2026, 05:15 PM",
+      "note": "Reserved demonstration domain referenced in investment onboarding links.",
+      "evidenceIds": [
+        "EVD-DEMO-142",
+        "EVD-DEMO-141",
+        "EVD-DEMO-137",
+        "EVD-DEMO-147"
+      ]
+    },
+    {
+      "id": "ind-email-01",
+      "value": "analyst@example.invalid",
+      "nodeType": "Email",
+      "sourceComplaintIds": [
+        "DEMO-CC-0488",
+        "DEMO-CC-0489"
+      ],
+      "campaignId": "CL-125",
+      "risk": "Medium",
+      "confidence": "Medium",
+      "status": "Unverified Lead",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "13 Apr 2026, 09:14 AM",
+      "lastObserved": "18 Apr 2026, 03:22 PM",
+      "note": "Fictional email sender cited in account-verification messages.",
+      "evidenceIds": [
+        "EVD-DEMO-139"
+      ]
+    },
+    {
+      "id": "ind-social-01",
+      "value": "t.me/invest_demo_01",
+      "nodeType": "Social Handle",
+      "platformTag": "Telegram",
+      "sourceComplaintIds": [
+        "DEMO-CC-0485"
+      ],
+      "campaignId": "CL-103",
+      "risk": "High",
+      "confidence": "Medium",
+      "status": "Flagged for Review",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "12 Apr 2026, 12:10 PM",
+      "lastObserved": "19 Apr 2026, 01:05 PM",
+      "note": "Fictional Telegram / WhatsApp / Instagram outreach handle referenced in victim chat captures.",
+      "evidenceIds": [
+        "EVD-DEMO-145"
+      ]
+    },
+    {
+      "id": "ind-social-02",
+      "value": "@wealth_demo_ig",
+      "nodeType": "Social Handle",
+      "platformTag": "Instagram",
+      "sourceComplaintIds": [
+        "DEMO-CC-0486"
+      ],
+      "campaignId": "CL-117",
+      "risk": "Medium",
+      "confidence": "Medium",
+      "status": "Under Investigation",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "14 Apr 2026, 04:00 PM",
+      "lastObserved": "18 Apr 2026, 07:10 PM",
+      "note": "Fictional Instagram / Facebook advertisement handle directing users to demo trading portal.",
+      "evidenceIds": [
+        "EVD-DEMO-146"
+      ]
+    },
+    {
+      "id": "ind-ip-01",
+      "value": "192.0.2.41",
+      "nodeType": "IP Address",
+      "sourceComplaintIds": [
+        "DEMO-CC-0484"
+      ],
+      "campaignId": "CL-103",
+      "risk": "Low",
+      "confidence": "Low",
+      "status": "Passive DNS Lead",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "12 Apr 2026, 10:35 AM",
+      "lastObserved": "18 Apr 2026, 06:40 PM",
+      "note": "Documentation-range IPv4 shared across multi-tenant hosting; weak standalone indicator.",
+      "evidenceIds": [
+        "EVD-DEMO-141"
+      ]
+    },
+    {
+      "id": "ind-ns-01",
+      "value": "ns1.demo-host.invalid",
+      "nodeType": "Nameserver",
+      "sourceComplaintIds": [
+        "DEMO-CC-0488"
+      ],
+      "campaignId": "CL-125",
+      "risk": "Low",
+      "confidence": "Low",
+      "status": "Infrastructure Context",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "13 Apr 2026, 08:20 AM",
+      "lastObserved": "17 Apr 2026, 05:00 PM",
+      "note": "Common DNS nameserver used by many unrelated demo domains; low attribution weight.",
+      "evidenceIds": [
+        "EVD-DEMO-137"
+      ]
+    },
+    {
+      "id": "ind-ssl-01",
+      "value": "SHA256:9f4a…c21e",
+      "nodeType": "SSL Certificate",
+      "sourceComplaintIds": [
+        "DEMO-CC-0487"
+      ],
+      "campaignId": "CL-117",
+      "risk": "Medium",
+      "confidence": "Medium",
+      "status": "Certificate Transparency Lead",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "14 Apr 2026, 11:18 AM",
+      "lastObserved": "19 Apr 2026, 04:40 PM",
+      "note": "Fictional shared SAN TLS certificate observed across two demo portals.",
+      "evidenceIds": [
+        "EVD-DEMO-147"
+      ]
+    },
+    {
+      "id": "ind-gw-01",
+      "value": "PayRoute-Demo-GW",
+      "nodeType": "Payment Gateway",
+      "sourceComplaintIds": [
+        "DEMO-CC-0487",
+        "DEMO-CC-0482"
+      ],
+      "campaignId": "CL-117",
+      "risk": "Low",
+      "confidence": "Low",
+      "status": "Aggregator Context",
+      "verificationStatus": "Simulated — Unverified",
+      "firstObserved": "14 Apr 2026, 01:45 PM",
+      "lastObserved": "18 Apr 2026, 08:00 PM",
+      "note": "Third-party demo checkout aggregator shared by thousands of legitimate and unverified merchants.",
+      "evidenceIds": [
+        "EVD-DEMO-148"
+      ]
+    }
+  ],
+  "complaintIndicators": [
+    {
+      "complaintId": "DEMO-CC-0481",
+      "indicatorId": "ind-upi-01",
+      "indicatorValue": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "indicatorId": "ind-upi-01",
+      "indicatorValue": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0483",
+      "indicatorId": "ind-upi-01",
+      "indicatorValue": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0484",
+      "indicatorId": "ind-upi-01",
+      "indicatorValue": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0485",
+      "indicatorId": "ind-upi-01",
+      "indicatorValue": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0481",
+      "indicatorId": "ind-phone-01",
+      "indicatorValue": "+91 90000 00142",
+      "nodeType": "Phone",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "indicatorId": "ind-phone-01",
+      "indicatorValue": "+91 90000 00142",
+      "nodeType": "Phone",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0486",
+      "indicatorId": "ind-phone-01",
+      "indicatorValue": "+91 90000 00142",
+      "nodeType": "Phone",
+      "confidence": "High",
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0483",
+      "indicatorId": "ind-domain-01",
+      "indicatorValue": "portal-review.example.net",
+      "nodeType": "Domain/URL",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0488",
+      "indicatorId": "ind-email-01",
+      "indicatorValue": "analyst@example.invalid",
+      "nodeType": "Email",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0489",
+      "indicatorId": "ind-email-01",
+      "indicatorValue": "analyst@example.invalid",
+      "nodeType": "Email",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0485",
+      "indicatorId": "ind-social-01",
+      "indicatorValue": "t.me/invest_demo_01",
+      "nodeType": "Social Handle",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0486",
+      "indicatorId": "ind-social-02",
+      "indicatorValue": "@wealth_demo_ig",
+      "nodeType": "Social Handle",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0484",
+      "indicatorId": "ind-ip-01",
+      "indicatorValue": "192.0.2.41",
+      "nodeType": "IP Address",
+      "confidence": "Low",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0488",
+      "indicatorId": "ind-ns-01",
+      "indicatorValue": "ns1.demo-host.invalid",
+      "nodeType": "Nameserver",
+      "confidence": "Low",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0487",
+      "indicatorId": "ind-ssl-01",
+      "indicatorValue": "SHA256:9f4a…c21e",
+      "nodeType": "SSL Certificate",
+      "confidence": "Medium",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0487",
+      "indicatorId": "ind-gw-01",
+      "indicatorValue": "PayRoute-Demo-GW",
+      "nodeType": "Payment Gateway",
+      "confidence": "Low",
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "indicatorId": "ind-gw-01",
+      "indicatorValue": "PayRoute-Demo-GW",
+      "nodeType": "Payment Gateway",
+      "confidence": "Low",
+      "verificationStatus": "Simulated — Unverified"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "EVD-DEMO-140",
+      "type": "Payment receipt extract",
+      "title": "UPI Transfer Screenshot & Reference Sheet (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0482",
+        "DEMO-CC-0483",
+        "DEMO-CC-0484",
+        "DEMO-CC-0485"
+      ],
+      "indicatorIds": [
+        "ind-upi-01"
+      ],
+      "collectedAt": "18 Apr 2026, 06:40 PM",
+      "sha256": "4c90e1f2…a1f38b",
+      "custodyStatus": "Integrity verified",
+      "verificationStatus": "Officer Verified (Demo)",
+      "officer": "SI. Karthik R",
+      "summary": "Fictional compiled UPI transfer slips submitted across five demonstration complaints referencing demo.sender@upi.invalid."
+    },
+    {
+      "id": "EVD-DEMO-141",
+      "type": "Passive DNS & Indicator review",
+      "title": "DNS A-Record & Redirect Trace (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0483",
+        "DEMO-CC-0484"
+      ],
+      "indicatorIds": [
+        "ind-upi-01",
+        "ind-ip-01",
+        "ind-domain-01"
+      ],
+      "collectedAt": "16 Apr 2026, 03:20 PM",
+      "sha256": "b2d17a8c…4e7091",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "Inspector Meena S",
+      "summary": "Synthetic passive DNS snapshot showing shared reverse-proxy IP 192.0.2.41; weak infrastructure association only."
+    },
+    {
+      "id": "EVD-DEMO-142",
+      "type": "Web capture",
+      "title": "Portal Landing Page Snapshot — portal-review.example.net",
+      "complaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0483"
+      ],
+      "indicatorIds": [
+        "ind-domain-01",
+        "ind-upi-01"
+      ],
+      "collectedAt": "15 Apr 2026, 10:42 AM",
+      "sha256": "7f3a44c0…91c2de",
+      "custodyStatus": "Integrity verified",
+      "verificationStatus": "Officer Verified (Demo)",
+      "officer": "SI. Karthik R",
+      "summary": "Offline synthetic HTML capture of simulated investment onboarding page featuring urgency countdown language and unverified payment prompt."
+    },
+    {
+      "id": "EVD-DEMO-144",
+      "type": "Call & Chat Metadata",
+      "title": "Complainant Call Log & WhatsApp Contact Capture (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0481",
+        "DEMO-CC-0482",
+        "DEMO-CC-0486"
+      ],
+      "indicatorIds": [
+        "ind-phone-01"
+      ],
+      "collectedAt": "19 Apr 2026, 02:15 PM",
+      "sha256": "9a18bc04…65ef21",
+      "custodyStatus": "Integrity verified",
+      "verificationStatus": "Officer Verified (Demo)",
+      "officer": "SI. Karthik R",
+      "summary": "Synthetic contact export showing repeated outreach from +91 90000 00142 across CL-103 and CL-117 demonstration cases."
+    },
+    {
+      "id": "EVD-DEMO-145",
+      "type": "Social channel archive",
+      "title": "Telegram Group Invite & Message Export (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0485"
+      ],
+      "indicatorIds": [
+        "ind-social-tg"
+      ],
+      "collectedAt": "17 Apr 2026, 08:15 PM",
+      "sha256": "c054aa17…2f801a",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "HC. Vignesh K",
+      "summary": "Fictional message transcript from t.me/invest_demo_01 containing scripted daily-return claims."
+    },
+    {
+      "id": "EVD-DEMO-146",
+      "type": "Ad screenshot capture",
+      "title": "Instagram Sponsored Ad Capture (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0486"
+      ],
+      "indicatorIds": [
+        "ind-social-ig"
+      ],
+      "collectedAt": "19 Apr 2026, 01:05 PM",
+      "sha256": "d17f08e2…77ab90",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "Inspector Meena S",
+      "summary": "Synthetic social advertisement screenshot referencing @trade_boost_demo redirecting victims to onboarding chat."
+    },
+    {
+      "id": "EVD-DEMO-137",
+      "type": "Domain & Nameserver record",
+      "title": "WHOIS & NS Record Snapshot — ns1.demo-host.invalid",
+      "complaintIds": [
+        "DEMO-CC-0483",
+        "DEMO-CC-0488"
+      ],
+      "indicatorIds": [
+        "ind-ns-01",
+        "ind-domain-01"
+      ],
+      "collectedAt": "17 Apr 2026, 09:40 AM",
+      "sha256": "93d012f9…2e884b",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "SI. Karthik R",
+      "summary": "Commercial nameserver overlap observed in demonstration DNS output; not proof of common actor."
+    },
+    {
+      "id": "EVD-DEMO-139",
+      "type": "Email header extract",
+      "title": "SMTP Header Dump — analyst@example.invalid (Synthetic)",
+      "complaintIds": [
+        "DEMO-CC-0488",
+        "DEMO-CC-0489"
+      ],
+      "indicatorIds": [
+        "ind-email-01"
+      ],
+      "collectedAt": "18 Apr 2026, 04:10 PM",
+      "sha256": "85e29d10…0bc45f",
+      "custodyStatus": "Pending hash",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "HC. Vignesh K",
+      "summary": "Fictional email header collected during executive impersonation inquiry in CL-125."
+    },
+    {
+      "id": "EVD-DEMO-147",
+      "type": "TLS Certificate capture",
+      "title": "X.509 Certificate Fingerprint — CN=*.demo-portal.invalid",
+      "complaintIds": [
+        "DEMO-CC-0486",
+        "DEMO-CC-0487"
+      ],
+      "indicatorIds": [
+        "ind-ssl-01"
+      ],
+      "collectedAt": "19 Apr 2026, 04:00 PM",
+      "sha256": "f481cc3e…8a1120",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "Inspector Meena S",
+      "summary": "Shared wildcard TLS certificate fingerprint across two simulated trading portal subdomains."
+    },
+    {
+      "id": "EVD-DEMO-148",
+      "type": "Payment gateway redirect log",
+      "title": "Checkout Redirect Trace — PayFast-Demo Gateway",
+      "complaintIds": [
+        "DEMO-CC-0482",
+        "DEMO-CC-0487"
+      ],
+      "indicatorIds": [
+        "ind-gw-01"
+      ],
+      "collectedAt": "19 Apr 2026, 05:10 PM",
+      "sha256": "e2094b71…9c3041",
+      "custodyStatus": "Awaiting review",
+      "verificationStatus": "Simulated — Unverified",
+      "officer": "SI. Karthik R",
+      "summary": "Shared third-party checkout redirect logged in two demo cases; weak infrastructure overlap only."
+    }
+  ],
+  "websiteInvestigations": [
+    {
+      "complaintId": "DEMO-CC-0481",
+      "url": "https://portal-review.example.net/vip-desk",
+      "domain": "portal-review.example.net",
+      "httpStatus": "200 · Synthetic capture",
+      "redirectChain": "1 hop → signin-check.example.invalid",
+      "sslStatus": "Wildcard TLS present (unverified issuer)",
+      "suspiciousForms": 2,
+      "ipAddress": "192.0.2.41",
+      "nameserver": "ns1.demo-host.invalid",
+      "registrar": "Sample Registrar Ltd. (Demo)",
+      "urgencySignals": [
+        "Urgent VIP allotment closes within 30 minutes",
+        "Account KYC & bank credential capture form present"
+      ],
+      "reviewedAt": "15 Apr 2026, 10:42 AM",
+      "findingOrigin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0483",
+      "url": "https://portal-review.example.net/register",
+      "domain": "portal-review.example.net",
+      "httpStatus": "200 · Synthetic capture",
+      "redirectChain": "Direct",
+      "sslStatus": "Present · unverified",
+      "suspiciousForms": 2,
+      "ipAddress": "192.0.2.41",
+      "nameserver": "ns1.demo-host.invalid",
+      "registrar": "Sample Registrar Ltd. (Demo)",
+      "urgencySignals": [
+        "Instant bonus tier expires in 15 minutes"
+      ],
+      "reviewedAt": "16 Apr 2026, 11:20 AM",
+      "findingOrigin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0486",
+      "url": "https://trade-vip.demo-portal.invalid",
+      "domain": "trade-vip.demo-portal.invalid",
+      "httpStatus": "200 · Synthetic capture",
+      "redirectChain": "1 hop",
+      "sslStatus": "Shared wildcard cert CN=*.demo-portal.invalid",
+      "suspiciousForms": 1,
+      "ipAddress": "198.51.100.24",
+      "nameserver": "ns2.demo-host.invalid",
+      "registrar": "Demo Trade Registrar (Synthetic)",
+      "urgencySignals": [
+        "VIP trading slot confirmation required immediately"
+      ],
+      "reviewedAt": "19 Apr 2026, 02:30 PM",
+      "findingOrigin": "Simulated — Unverified"
+    }
+  ],
+  "paymentAnalyses": [
+    {
+      "complaintId": "DEMO-CC-0481",
+      "id": "PAY-0481-1",
+      "referenceType": "UPI ID",
+      "value": "demo.sender@upi.invalid",
+      "gatewayName": "Unverified UPI Handle (Demo)",
+      "reportedAmount": "₹4,80,000",
+      "repeatedCount": 5,
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0481",
+      "id": "PAY-0481-2",
+      "referenceType": "Payment Gateway",
+      "value": "PayFast-Demo Gateway",
+      "gatewayName": "PayFast-Demo Aggregator",
+      "reportedAmount": "₹1,20,000 (initial deposit)",
+      "repeatedCount": 2,
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "id": "PAY-0482-1",
+      "referenceType": "UPI ID",
+      "value": "demo.sender@upi.invalid",
+      "gatewayName": "Unverified UPI Handle (Demo)",
+      "reportedAmount": "₹2,35,000",
+      "repeatedCount": 5,
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "id": "PAY-0482-2",
+      "referenceType": "Payment Gateway",
+      "value": "PayFast-Demo Gateway",
+      "gatewayName": "PayFast-Demo Aggregator",
+      "reportedAmount": "₹2,35,000",
+      "repeatedCount": 2,
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0483",
+      "id": "PAY-0483-1",
+      "referenceType": "UPI ID",
+      "value": "demo.sender@upi.invalid",
+      "gatewayName": "Unverified UPI Handle (Demo)",
+      "reportedAmount": "₹3,10,000",
+      "repeatedCount": 5,
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0484",
+      "id": "PAY-0484-1",
+      "referenceType": "UPI ID",
+      "value": "demo.sender@upi.invalid",
+      "gatewayName": "Unverified UPI Handle (Demo)",
+      "reportedAmount": "₹1,45,000",
+      "repeatedCount": 5,
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0485",
+      "id": "PAY-0485-1",
+      "referenceType": "UPI ID",
+      "value": "demo.sender@upi.invalid",
+      "gatewayName": "Unverified UPI Handle (Demo)",
+      "reportedAmount": "₹5,20,000",
+      "repeatedCount": 5,
+      "verificationStatus": "Officer Verified (Demo)"
+    },
+    {
+      "complaintId": "DEMO-CC-0486",
+      "id": "PAY-0486-1",
+      "referenceType": "Payment Link",
+      "value": "paylink-demo.example.net",
+      "gatewayName": "PayFast-Demo Aggregator",
+      "reportedAmount": "₹1,90,000",
+      "repeatedCount": 2,
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0487",
+      "id": "PAY-0487-1",
+      "referenceType": "Payment Gateway",
+      "value": "PayFast-Demo Gateway",
+      "gatewayName": "PayFast-Demo Aggregator",
+      "reportedAmount": "₹2,75,000",
+      "repeatedCount": 2,
+      "verificationStatus": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0488",
+      "id": "PAY-0488-1",
+      "referenceType": "Bank Reference",
+      "value": "DEMO-REF-000488",
+      "gatewayName": "Unverified IMPS Reference (Demo)",
+      "reportedAmount": "₹95,000",
+      "repeatedCount": 1,
+      "verificationStatus": "Simulated — Unverified"
+    }
+  ],
+  "riskAssessments": [
+    {
+      "complaintId": "DEMO-CC-0481",
+      "compositeScore": 84,
+      "websiteRisk": 78,
+      "paymentRisk": 88,
+      "confidencePct": 82,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Repeated UPI handle across 5 complaints",
+          "score": 90,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-140 · Payment receipt extract",
+          "confidence": "High"
+        },
+        {
+          "label": "Shared outreach phone across clusters",
+          "score": 84,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-144 · Call & chat metadata",
+          "confidence": "High"
+        },
+        {
+          "label": "Urgency language & credential form on landing page",
+          "score": 78,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-142 · Web capture",
+          "confidence": "Medium"
+        },
+        {
+          "label": "Shared proxy IP / commercial nameserver",
+          "score": 42,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-141 · Passive DNS snapshot",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "18 Apr 2026, 06:55 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0482",
+      "compositeScore": 80,
+      "websiteRisk": 60,
+      "paymentRisk": 86,
+      "confidencePct": 79,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Shared UPI handle (5 complaints)",
+          "score": 88,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-140",
+          "confidence": "High"
+        },
+        {
+          "label": "Shared outreach phone (3 complaints)",
+          "score": 82,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-144",
+          "confidence": "High"
+        },
+        {
+          "label": "Shared payment gateway redirect",
+          "score": 48,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-148",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "18 Apr 2026, 05:10 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0483",
+      "compositeScore": 79,
+      "websiteRisk": 78,
+      "paymentRisk": 82,
+      "confidencePct": 76,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Shared UPI payment target",
+          "score": 86,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-140",
+          "confidence": "High"
+        },
+        {
+          "label": "Flagged investment portal domain",
+          "score": 74,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-142",
+          "confidence": "Medium"
+        }
+      ],
+      "computedAt": "17 Apr 2026, 12:15 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0484",
+      "compositeScore": 72,
+      "websiteRisk": 52,
+      "paymentRisk": 80,
+      "confidencePct": 71,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Shared UPI handle across CL-103",
+          "score": 84,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-140",
+          "confidence": "High"
+        },
+        {
+          "label": "Shared proxy IP infrastructure",
+          "score": 44,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-141",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "17 Apr 2026, 04:40 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0485",
+      "compositeScore": 81,
+      "websiteRisk": 55,
+      "paymentRisk": 89,
+      "confidencePct": 78,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Repeated UPI handle (5 complaints)",
+          "score": 89,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-140",
+          "confidence": "High"
+        },
+        {
+          "label": "Telegram investment channel script",
+          "score": 74,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-145",
+          "confidence": "Medium"
+        }
+      ],
+      "computedAt": "18 Apr 2026, 09:00 AM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0486",
+      "compositeScore": 76,
+      "websiteRisk": 72,
+      "paymentRisk": 74,
+      "confidencePct": 75,
+      "category": "Elevated",
+      "factors": [
+        {
+          "label": "Cross-cluster phone overlap (+91 90000 00142)",
+          "score": 85,
+          "severity": "High",
+          "evidenceSource": "EVD-DEMO-144",
+          "confidence": "High"
+        },
+        {
+          "label": "Shared wildcard TLS certificate",
+          "score": 52,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-147",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "19 Apr 2026, 04:15 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0487",
+      "compositeScore": 63,
+      "websiteRisk": 60,
+      "paymentRisk": 66,
+      "confidencePct": 62,
+      "category": "Moderate",
+      "factors": [
+        {
+          "label": "Shared gateway redirect",
+          "score": 58,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-148",
+          "confidence": "Low"
+        },
+        {
+          "label": "Shared wildcard TLS fingerprint",
+          "score": 54,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-147",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "19 Apr 2026, 05:30 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0488",
+      "compositeScore": 54,
+      "websiteRisk": 48,
+      "paymentRisk": 58,
+      "confidencePct": 56,
+      "category": "Moderate",
+      "factors": [
+        {
+          "label": "Spoofed executive email sender",
+          "score": 64,
+          "severity": "Medium",
+          "evidenceSource": "EVD-DEMO-139",
+          "confidence": "Medium"
+        },
+        {
+          "label": "Shared commercial nameserver",
+          "score": 36,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-137",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "18 Apr 2026, 05:00 PM",
+      "origin": "Simulated — Unverified"
+    },
+    {
+      "complaintId": "DEMO-CC-0490",
+      "compositeScore": 39,
+      "websiteRisk": 42,
+      "paymentRisk": 34,
+      "confidencePct": 70,
+      "category": "Low",
+      "factors": [
+        {
+          "label": "Isolated parcel-fee SMS template",
+          "score": 39,
+          "severity": "Low",
+          "evidenceSource": "EVD-DEMO-141",
+          "confidence": "Low"
+        }
+      ],
+      "computedAt": "19 Apr 2026, 05:45 PM",
+      "origin": "Officer Verified (Demo)"
+    }
+  ],
+  "officerVerifications": [
+    {
+      "entityType": "complaint",
+      "entityId": "DEMO-CC-0490",
+      "verificationStatus": "Officer Verified (Demo)",
+      "verifiedBy": "SI. Karthik R",
+      "verifiedAt": "19 Apr 2026, 06:10 PM",
+      "notes": [
+        "Verified and documented as low-overlap delivery phishing template (CL-131)."
+      ]
+    }
+  ],
+  "fraudNodes": [
+    {
+      "id": "ind-upi-01",
+      "label": "demo.sender@upi.invalid",
+      "nodeType": "UPI ID",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "firstObserved": "12 Apr 2026, 10:24 AM",
+      "lastObserved": "18 Apr 2026, 06:40 PM",
+      "status": "Under Investigation",
+      "note": "Unverified fictional UPI handle appearing across 5 separate demo complaint payment receipts.",
+      "evidenceReferences": [
+        "EVD-DEMO-140 · Payment receipt extract",
+        "EVD-DEMO-142 · Web capture"
+      ]
+    },
+    {
+      "id": "ind-phone-01",
+      "label": "+91 90000 00142",
+      "nodeType": "Phone",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "firstObserved": "12 Apr 2026, 11:05 AM",
+      "lastObserved": "19 Apr 2026, 02:15 PM",
+      "status": "Flagged for Review",
+      "note": "Fictional contact number reported across 3 complaints spanning CL-103 and CL-117.",
+      "evidenceReferences": [
+        "EVD-DEMO-144 · Call log screenshot",
+        "EVD-DEMO-141 · Indicator review"
+      ]
+    },
+    {
+      "id": "ind-domain-01",
+      "label": "portal-review.example.net",
+      "nodeType": "Domain/URL",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "firstObserved": "12 Apr 2026, 10:31 AM",
+      "lastObserved": "17 Apr 2026, 05:15 PM",
+      "status": "Under Investigation",
+      "note": "Reserved demonstration domain referenced in investment onboarding links.",
+      "evidenceReferences": [
+        "EVD-DEMO-142 · Web capture",
+        "EVD-DEMO-137 · WHOIS snapshot"
+      ]
+    },
+    {
+      "id": "ind-email-01",
+      "label": "analyst@example.invalid",
+      "nodeType": "Email",
+      "campaignId": "CL-125",
+      "risk": "Medium",
+      "firstObserved": "13 Apr 2026, 09:14 AM",
+      "lastObserved": "18 Apr 2026, 03:22 PM",
+      "status": "Unverified Lead",
+      "note": "Fictional email sender cited in account-verification messages.",
+      "evidenceReferences": [
+        "EVD-DEMO-139 · Email header extract"
+      ]
+    },
+    {
+      "id": "ind-social-01",
+      "label": "t.me/invest_demo_01",
+      "nodeType": "Social Handle",
+      "platformTag": "Telegram",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "firstObserved": "12 Apr 2026, 12:10 PM",
+      "lastObserved": "19 Apr 2026, 01:05 PM",
+      "status": "Flagged for Review",
+      "note": "Fictional Telegram / WhatsApp / Instagram outreach handle referenced in victim chat captures.",
+      "evidenceReferences": [
+        "EVD-DEMO-145 · Chat export archive"
+      ]
+    },
+    {
+      "id": "ind-social-02",
+      "label": "@wealth_demo_ig",
+      "nodeType": "Social Handle",
+      "platformTag": "Instagram",
+      "campaignId": "CL-117",
+      "risk": "Medium",
+      "firstObserved": "14 Apr 2026, 04:00 PM",
+      "lastObserved": "18 Apr 2026, 07:10 PM",
+      "status": "Under Investigation",
+      "note": "Fictional Instagram / Facebook advertisement handle directing users to demo trading portal.",
+      "evidenceReferences": [
+        "EVD-DEMO-146 · Social ad capture"
+      ]
+    },
+    {
+      "id": "ind-ip-01",
+      "label": "192.0.2.41",
+      "nodeType": "IP Address",
+      "campaignId": "CL-103",
+      "risk": "Low",
+      "firstObserved": "12 Apr 2026, 10:35 AM",
+      "lastObserved": "18 Apr 2026, 06:40 PM",
+      "status": "Passive DNS Lead",
+      "note": "Documentation-range IPv4 shared across multi-tenant hosting; weak standalone indicator.",
+      "evidenceReferences": [
+        "EVD-DEMO-141 · Passive DNS extract"
+      ]
+    },
+    {
+      "id": "ind-ns-01",
+      "label": "ns1.demo-host.invalid",
+      "nodeType": "Nameserver",
+      "campaignId": "CL-125",
+      "risk": "Low",
+      "firstObserved": "13 Apr 2026, 08:20 AM",
+      "lastObserved": "17 Apr 2026, 05:00 PM",
+      "status": "Infrastructure Context",
+      "note": "Common DNS nameserver used by many unrelated demo domains; low attribution weight.",
+      "evidenceReferences": [
+        "EVD-DEMO-137 · DNS zone snapshot"
+      ]
+    },
+    {
+      "id": "ind-ssl-01",
+      "label": "SHA256:9f4a…c21e",
+      "nodeType": "SSL Certificate",
+      "campaignId": "CL-117",
+      "risk": "Medium",
+      "firstObserved": "14 Apr 2026, 11:18 AM",
+      "lastObserved": "19 Apr 2026, 04:40 PM",
+      "status": "Certificate Transparency Lead",
+      "note": "Fictional shared SAN TLS certificate observed across two demo portals.",
+      "evidenceReferences": [
+        "EVD-DEMO-147 · TLS cert fingerprint"
+      ]
+    },
+    {
+      "id": "ind-gw-01",
+      "label": "PayRoute-Demo-GW",
+      "nodeType": "Payment Gateway",
+      "campaignId": "CL-117",
+      "risk": "Low",
+      "firstObserved": "14 Apr 2026, 01:45 PM",
+      "lastObserved": "18 Apr 2026, 08:00 PM",
+      "status": "Aggregator Context",
+      "note": "Third-party demo checkout aggregator shared by thousands of legitimate and unverified merchants.",
+      "evidenceReferences": [
+        "EVD-DEMO-148 · Checkout trace"
+      ]
+    },
+    {
+      "id": "cmp-0481",
+      "label": "DEMO-CC-0481",
+      "shortLabel": "CC-0481",
+      "nodeType": "Complaint",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "district": "Erode",
+      "reportedLoss": "₹4,80,000",
+      "firstObserved": "12 Apr 2026, 10:24 AM",
+      "lastObserved": "18 Apr 2026, 06:40 PM",
+      "status": "Under Investigation",
+      "note": "Fictional investment portal complaint citing shared UPI ID, phone, and Telegram channel.",
+      "evidenceReferences": [
+        "EVD-DEMO-142 · Web capture",
+        "EVD-DEMO-140 · Payment receipt"
+      ]
+    },
+    {
+      "id": "cmp-0482",
+      "label": "DEMO-CC-0482",
+      "shortLabel": "CC-0482",
+      "nodeType": "Complaint",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "district": "Coimbatore",
+      "reportedLoss": "₹2,15,000",
+      "firstObserved": "13 Apr 2026, 02:10 PM",
+      "lastObserved": "18 Apr 2026, 05:30 PM",
+      "status": "Under Investigation",
+      "note": "Fictional investment complaint linked through identical UPI handle and phone number.",
+      "evidenceReferences": [
+        "EVD-DEMO-140 · Payment receipt"
+      ]
+    },
+    {
+      "id": "cmp-0483",
+      "label": "DEMO-CC-0483",
+      "shortLabel": "CC-0483",
+      "nodeType": "Complaint",
+      "campaignId": "CL-103",
+      "risk": "High",
+      "district": "Chennai",
+      "reportedLoss": "₹3,40,000",
+      "firstObserved": "14 Apr 2026, 09:40 AM",
+      "lastObserved": "18 Apr 2026, 04:15 PM",
+      "status": "Awaiting Evidence",
+      "note": "Fictional VIP trading desk complaint referencing demo.sender@upi.invalid and portal-review.example.net.",
+      "evidenceReferences": [
+        "EVD-DEMO-142 · Web capture"
+      ]
+    },
+    {
+      "id": "cmp-0484",
+      "label": "DEMO-CC-0484",
+      "shortLabel": "CC-0484",
+      "nodeType": "Complaint",
+      "campaignId": "CL-103",
+      "risk": "Medium",
+      "district": "Erode",
+      "reportedLoss": "₹95,000",
+      "firstObserved": "15 Apr 2026, 06:12 PM",
+      "lastObserved": "18 Apr 2026, 03:00 PM",
+      "status": "Under Investigation",
+      "note": "Fictional deposit complaint naming demo.sender@upi.invalid.",
+      "evidenceReferences": [
+        "EVD-DEMO-140 · Payment receipt"
+      ]
+    },
+    {
+      "id": "cmp-0485",
+      "label": "DEMO-CC-0485",
+      "shortLabel": "CC-0485",
+      "nodeType": "Complaint",
+      "campaignId": "CL-103",
+      "risk": "Medium",
+      "district": "Salem",
+      "reportedLoss": "₹1,62,000",
+      "firstObserved": "16 Apr 2026, 11:30 AM",
+      "lastObserved": "19 Apr 2026, 10:15 AM",
+      "status": "Under Investigation",
+      "note": "Fictional investment complaint sharing demo.sender@upi.invalid and Telegram group invite.",
+      "evidenceReferences": [
+        "EVD-DEMO-145 · Chat export archive"
+      ]
+    },
+    {
+      "id": "cmp-0486",
+      "label": "DEMO-CC-0486",
+      "shortLabel": "CC-0486",
+      "nodeType": "Complaint",
+      "campaignId": "CL-117",
+      "risk": "High",
+      "district": "Salem",
+      "reportedLoss": "₹1,84,000",
+      "firstObserved": "15 Apr 2026, 04:20 PM",
+      "lastObserved": "19 Apr 2026, 02:15 PM",
+      "status": "Under Investigation",
+      "note": "Fictional trading app complaint sharing +91 90000 00142 and Instagram lead.",
+      "evidenceReferences": [
+        "EVD-DEMO-144 · Call log screenshot"
+      ]
+    },
+    {
+      "id": "cmp-0487",
+      "label": "DEMO-CC-0487",
+      "shortLabel": "CC-0487",
+      "nodeType": "Complaint",
+      "campaignId": "CL-117",
+      "risk": "Medium",
+      "district": "Madurai",
+      "reportedLoss": "₹78,500",
+      "firstObserved": "16 Apr 2026, 01:05 PM",
+      "lastObserved": "18 Apr 2026, 08:00 PM",
+      "status": "Awaiting Evidence",
+      "note": "Fictional trading portal complaint routed through PayRoute-Demo-GW and shared SSL cert.",
+      "evidenceReferences": [
+        "EVD-DEMO-147 · TLS cert fingerprint"
+      ]
+    },
+    {
+      "id": "cmp-0488",
+      "label": "DEMO-CC-0488",
+      "shortLabel": "CC-0488",
+      "nodeType": "Complaint",
+      "campaignId": "CL-125",
+      "risk": "Medium",
+      "district": "Vellore",
+      "reportedLoss": "₹54,000",
+      "firstObserved": "17 Apr 2026, 10:45 AM",
+      "lastObserved": "19 Apr 2026, 09:30 AM",
+      "status": "New",
+      "note": "Fictional executive impersonation complaint citing analyst@example.invalid and shared nameserver.",
+      "evidenceReferences": [
+        "EVD-DEMO-139 · Email header extract"
+      ]
+    }
+  ],
+  "fraudEdges": [
+    {
+      "id": "edge-upi-481",
+      "source": "ind-upi-01",
+      "target": "cmp-0481",
+      "relationType": "SHARED_UPI",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Exact UPI handle extracted from payment receipt screenshot attached to DEMO-CC-0481.",
+      "evidenceIds": [
+        "EVD-DEMO-140"
+      ]
+    },
+    {
+      "id": "edge-upi-482",
+      "source": "ind-upi-01",
+      "target": "cmp-0482",
+      "relationType": "SHARED_UPI",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Identical UPI VPA observed in bank transfer acknowledgment for DEMO-CC-0482.",
+      "evidenceIds": [
+        "EVD-DEMO-140"
+      ]
+    },
+    {
+      "id": "edge-upi-483",
+      "source": "ind-upi-01",
+      "target": "cmp-0483",
+      "relationType": "SHARED_UPI",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Identical UPI VPA referenced in onboarding deposit instruction for DEMO-CC-0483.",
+      "evidenceIds": [
+        "EVD-DEMO-142"
+      ]
+    },
+    {
+      "id": "edge-upi-484",
+      "source": "ind-upi-01",
+      "target": "cmp-0484",
+      "relationType": "SHARED_UPI",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Exact UPI VPA submitted by complainant in DEMO-CC-0484 intake form.",
+      "evidenceIds": [
+        "EVD-DEMO-140"
+      ]
+    },
+    {
+      "id": "edge-upi-485",
+      "source": "ind-upi-01",
+      "target": "cmp-0485",
+      "relationType": "SHARED_UPI",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Exact UPI VPA observed inside Telegram transfer prompt for DEMO-CC-0485.",
+      "evidenceIds": [
+        "EVD-DEMO-145"
+      ]
+    },
+    {
+      "id": "edge-phone-481",
+      "source": "ind-phone-01",
+      "target": "cmp-0481",
+      "relationType": "SHARED_PHONE",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Caller number verified in call-detail capture submitted with DEMO-CC-0481.",
+      "evidenceIds": [
+        "EVD-DEMO-144"
+      ]
+    },
+    {
+      "id": "edge-phone-482",
+      "source": "ind-phone-01",
+      "target": "cmp-0482",
+      "relationType": "SHARED_PHONE",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Same contact number appeared in WhatsApp onboarding chat for DEMO-CC-0482.",
+      "evidenceIds": [
+        "EVD-DEMO-144"
+      ]
+    },
+    {
+      "id": "edge-phone-486",
+      "source": "ind-phone-01",
+      "target": "cmp-0486",
+      "relationType": "SHARED_PHONE",
+      "confidence": "High",
+      "strength": "strong",
+      "evidenceSummary": "Cross-cluster contact match: identical phone number used in CL-117 complaint DEMO-CC-0486.",
+      "evidenceIds": [
+        "EVD-DEMO-144"
+      ]
+    },
+    {
+      "id": "edge-social1-485",
+      "source": "ind-social-01",
+      "target": "cmp-0485",
+      "relationType": "SHARED_PHONE",
+      "confidence": "Medium",
+      "strength": "strong",
+      "evidenceSummary": "Telegram channel invite link forwarded to complainant in DEMO-CC-0485.",
+      "evidenceIds": [
+        "EVD-DEMO-145"
+      ]
+    },
+    {
+      "id": "edge-social2-486",
+      "source": "ind-social-02",
+      "target": "cmp-0486",
+      "relationType": "SHARED_PHONE",
+      "confidence": "Medium",
+      "strength": "strong",
+      "evidenceSummary": "Instagram investment ad handle led complainant to DEMO-CC-0486 onboarding.",
+      "evidenceIds": [
+        "EVD-DEMO-146"
+      ]
+    },
+    {
+      "id": "edge-domain-483",
+      "source": "ind-domain-01",
+      "target": "cmp-0483",
+      "relationType": "SHARED_HOSTING",
+      "confidence": "Medium",
+      "strength": "weak",
+      "evidenceSummary": "Domain portal-review.example.net submitted as landing URL in DEMO-CC-0483 (infrastructure lead).",
+      "evidenceIds": [
+        "EVD-DEMO-142"
+      ]
+    },
+    {
+      "id": "edge-domain-ip",
+      "source": "ind-domain-01",
+      "target": "ind-ip-01",
+      "relationType": "SHARED_IP",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Passive DNS A-record points to shared multi-tenant IPv4 192.0.2.41; does not establish common ownership.",
+      "evidenceIds": [
+        "EVD-DEMO-141"
+      ]
+    },
+    {
+      "id": "edge-ip-484",
+      "source": "ind-ip-01",
+      "target": "cmp-0484",
+      "relationType": "SHARED_IP",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Weak infrastructure association: link in DEMO-CC-0484 resolved to the same shared reverse proxy IP.",
+      "evidenceIds": [
+        "EVD-DEMO-141"
+      ]
+    },
+    {
+      "id": "edge-domain-ns",
+      "source": "ind-domain-01",
+      "target": "ind-ns-01",
+      "relationType": "SHARED_HOSTING",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Shared DNS nameserver ns1.demo-host.invalid — common commercial provider, low attribution confidence.",
+      "evidenceIds": [
+        "EVD-DEMO-137"
+      ]
+    },
+    {
+      "id": "edge-ns-488",
+      "source": "ind-ns-01",
+      "target": "cmp-0488",
+      "relationType": "SHARED_HOSTING",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Weak hosting overlap: spoofed portal in DEMO-CC-0488 uses the same commercial nameserver.",
+      "evidenceIds": [
+        "EVD-DEMO-137"
+      ]
+    },
+    {
+      "id": "edge-email-488",
+      "source": "ind-email-01",
+      "target": "cmp-0488",
+      "relationType": "SHARED_PHONE",
+      "confidence": "Medium",
+      "strength": "strong",
+      "evidenceSummary": "Sender address analyst@example.invalid captured in DEMO-CC-0488 email header.",
+      "evidenceIds": [
+        "EVD-DEMO-139"
+      ]
+    },
+    {
+      "id": "edge-ssl-domain",
+      "source": "ind-ssl-01",
+      "target": "ind-domain-01",
+      "relationType": "SAME_SSL_CERT",
+      "confidence": "Medium",
+      "strength": "weak",
+      "evidenceSummary": "Certificate transparency log shows portal-review.example.net listed in SAN of certificate SHA256:9f4a…c21e.",
+      "evidenceIds": [
+        "EVD-DEMO-147"
+      ]
+    },
+    {
+      "id": "edge-ssl-487",
+      "source": "ind-ssl-01",
+      "target": "cmp-0487",
+      "relationType": "SAME_SSL_CERT",
+      "confidence": "Medium",
+      "strength": "weak",
+      "evidenceSummary": "Portal captured in DEMO-CC-0487 presented the same TLS certificate fingerprint.",
+      "evidenceIds": [
+        "EVD-DEMO-147"
+      ]
+    },
+    {
+      "id": "edge-gw-487",
+      "source": "ind-gw-01",
+      "target": "cmp-0487",
+      "relationType": "SHARED_GATEWAY",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Weak payment infrastructure link: checkout link routed through shared gateway PayRoute-Demo-GW.",
+      "evidenceIds": [
+        "EVD-DEMO-148"
+      ]
+    },
+    {
+      "id": "edge-gw-482",
+      "source": "ind-gw-01",
+      "target": "cmp-0482",
+      "relationType": "SHARED_GATEWAY",
+      "confidence": "Low",
+      "strength": "weak",
+      "evidenceSummary": "Weak payment infrastructure link: initial payment redirect in DEMO-CC-0482 used the same third-party gateway.",
+      "evidenceIds": [
+        "EVD-DEMO-148"
+      ]
+    }
+  ],
+  "intelligenceNodes": [
+    {
+      "id": "node-erode",
+      "name": "Erode",
+      "subtitle": "Local Cyber Crime PS (Synthetic Demo)",
+      "tier": "Local",
+      "connectionStatus": "Simulated Local Sync",
+      "lastSynchronisation": "29 Nov 2026, 09:42 AM",
+      "totalIndicators": 48,
+      "matchedIndicators": 9,
+      "securityStatus": "SHA-256 PSI Blinded · Demo",
+      "psiMode": "Local Demo Node (No Live Network)",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "+91 90000 00142",
+        "portal-review.example.net",
+        "t.me/invest_demo_01"
+      ]
+    },
+    {
+      "id": "node-salem",
+      "name": "Salem",
+      "subtitle": "District Cyber Crime Unit (Synthetic Demo)",
+      "tier": "District",
+      "connectionStatus": "PSI Authorised · Simulated",
+      "lastSynchronisation": "29 Nov 2026, 09:38 AM",
+      "totalIndicators": 112,
+      "matchedIndicators": 16,
+      "securityStatus": "PSI Hash-Only · Simulated",
+      "psiMode": "Authorised Demo PSI Channel",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-117",
+        "CL-131"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "+91 90000 00142",
+        "192.0.2.41"
+      ]
+    },
+    {
+      "id": "node-coimbatore",
+      "name": "Coimbatore",
+      "subtitle": "District Cyber Crime Unit (Synthetic Demo)",
+      "tier": "District",
+      "connectionStatus": "PSI Authorised · Simulated",
+      "lastSynchronisation": "29 Nov 2026, 09:40 AM",
+      "totalIndicators": 146,
+      "matchedIndicators": 21,
+      "securityStatus": "PSI Hash-Only · Simulated",
+      "psiMode": "Authorised Demo PSI Channel",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-125"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "portal-review.example.net",
+        "analyst@example.invalid"
+      ]
+    },
+    {
+      "id": "node-tamil-nadu",
+      "name": "Tamil Nadu",
+      "subtitle": "State Cyber Crime Wing HQ (Synthetic Demo)",
+      "tier": "State",
+      "connectionStatus": "PSI Hub · Simulated",
+      "lastSynchronisation": "29 Nov 2026, 09:44 AM",
+      "totalIndicators": 428,
+      "matchedIndicators": 34,
+      "securityStatus": "Zero-PII PSI Vault · Simulated",
+      "psiMode": "State Demo Aggregation Hub",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-117",
+        "CL-125",
+        "CL-131"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "+91 90000 00142",
+        "portal-review.example.net",
+        "t.me/invest_demo_01",
+        "192.0.2.41",
+        "SHA256:9f4a…c21e"
+      ]
+    },
+    {
+      "id": "node-karnataka",
+      "name": "Karnataka",
+      "subtitle": "Simulated Inter-State PSI Peer",
+      "tier": "Inter-State",
+      "connectionStatus": "PSI Authorised · Simulated",
+      "lastSynchronisation": "29 Nov 2026, 09:30 AM",
+      "totalIndicators": 318,
+      "matchedIndicators": 14,
+      "securityStatus": "Double-Blinded PSI · Simulated",
+      "psiMode": "Simulated Inter-State MOU",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "+91 90000 00142",
+        "t.me/invest_demo_01"
+      ]
+    },
+    {
+      "id": "node-kerala",
+      "name": "Kerala",
+      "subtitle": "Simulated Inter-State PSI Peer",
+      "tier": "Inter-State",
+      "connectionStatus": "PSI Authorised · Simulated",
+      "lastSynchronisation": "29 Nov 2026, 09:27 AM",
+      "totalIndicators": 264,
+      "matchedIndicators": 11,
+      "securityStatus": "Double-Blinded PSI · Simulated",
+      "psiMode": "Simulated Inter-State MOU",
+      "matchedCampaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedIndicatorValues": [
+        "demo.sender@upi.invalid",
+        "+91 90000 00142"
+      ]
+    },
+    {
+      "id": "node-national",
+      "name": "National",
+      "subtitle": "Future National Federation · Disabled",
+      "tier": "National",
+      "disabled": true,
+      "connectionStatus": "Disabled (Future Roadmap)",
+      "lastSynchronisation": "Not connected",
+      "totalIndicators": 0,
+      "matchedIndicators": 0,
+      "securityStatus": "Not Provisioned (Future)",
+      "psiMode": "Disabled — Future Architecture Only",
+      "matchedCampaignIds": [],
+      "matchedIndicatorValues": []
+    }
+  ],
+  "intelligenceEdges": [
+    {
+      "id": "psi-erode-salem",
+      "source": "node-erode",
+      "target": "node-salem",
+      "protocolLabel": "PSI · Authorised (Simulated)",
+      "confidence": "High",
+      "matchedCount": 6,
+      "psiStatus": "PSI Authorised · Simulated",
+      "evidenceNote": "Simulated hash intersection between Erode Local PS and Salem District Unit; zero raw victim PII exchanged."
+    },
+    {
+      "id": "psi-erode-coimbatore",
+      "source": "node-erode",
+      "target": "node-coimbatore",
+      "protocolLabel": "PSI · Authorised (Simulated)",
+      "confidence": "High",
+      "matchedCount": 7,
+      "psiStatus": "PSI Authorised · Simulated",
+      "evidenceNote": "Simulated hash intersection between Erode Local PS and Coimbatore District Unit for UPI and domain hashes."
+    },
+    {
+      "id": "psi-salem-tn",
+      "source": "node-salem",
+      "target": "node-tamil-nadu",
+      "protocolLabel": "Simulated Tier Sync",
+      "confidence": "High",
+      "matchedCount": 16,
+      "psiStatus": "Simulated Tier Sync",
+      "evidenceNote": "Simulated upward roll-up of non-identifying indicator hashes to Tamil Nadu State HQ demo vault."
+    },
+    {
+      "id": "psi-coimbatore-tn",
+      "source": "node-coimbatore",
+      "target": "node-tamil-nadu",
+      "protocolLabel": "Simulated Tier Sync",
+      "confidence": "High",
+      "matchedCount": 21,
+      "psiStatus": "Simulated Tier Sync",
+      "evidenceNote": "Simulated upward roll-up of non-identifying indicator hashes from Coimbatore District to State HQ."
+    },
+    {
+      "id": "psi-tn-karnataka",
+      "source": "node-tamil-nadu",
+      "target": "node-karnataka",
+      "protocolLabel": "PSI · Authorised (Simulated)",
+      "confidence": "High",
+      "matchedCount": 14,
+      "psiStatus": "PSI Authorised · Simulated",
+      "evidenceNote": "Simulated inter-state Private Set Intersection exchange with Karnataka peer; no live police network connection."
+    },
+    {
+      "id": "psi-tn-kerala",
+      "source": "node-tamil-nadu",
+      "target": "node-kerala",
+      "protocolLabel": "PSI · Authorised (Simulated)",
+      "confidence": "Medium",
+      "matchedCount": 11,
+      "psiStatus": "PSI Authorised · Simulated",
+      "evidenceNote": "Simulated inter-state Private Set Intersection exchange with Kerala peer; officer verification required before action."
+    },
+    {
+      "id": "psi-karnataka-national",
+      "source": "node-karnataka",
+      "target": "node-national",
+      "protocolLabel": "Future · Disabled",
+      "confidence": "Low",
+      "disabled": true,
+      "matchedCount": 0,
+      "psiStatus": "Future Interface · Disabled",
+      "evidenceNote": "Disabled placeholder illustrating future national federation layer."
+    },
+    {
+      "id": "psi-kerala-national",
+      "source": "node-kerala",
+      "target": "node-national",
+      "protocolLabel": "Future · Disabled",
+      "confidence": "Low",
+      "disabled": true,
+      "matchedCount": 0,
+      "psiStatus": "Future Interface · Disabled",
+      "evidenceNote": "Disabled placeholder illustrating future national federation layer."
+    }
+  ],
+  "crossLevelFlows": [
+    {
+      "id": "flow-upi-01",
+      "indicator": "demo.sender@upi.invalid",
+      "type": "UPI ID",
+      "localCount": 3,
+      "districtCount": 5,
+      "stateCount": 11,
+      "interStateCount": 14,
+      "highestLevelReached": "Inter-State",
+      "officerVerifiedStatus": "Officer Verified",
+      "campaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedNodeIds": [
+        "node-erode",
+        "node-salem",
+        "node-coimbatore",
+        "node-tamil-nadu",
+        "node-karnataka",
+        "node-kerala"
+      ]
+    },
+    {
+      "id": "flow-phone-01",
+      "indicator": "+91 90000 00142",
+      "type": "Phone",
+      "localCount": 2,
+      "districtCount": 4,
+      "stateCount": 8,
+      "interStateCount": 10,
+      "highestLevelReached": "Inter-State",
+      "officerVerifiedStatus": "Officer Verified",
+      "campaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedNodeIds": [
+        "node-erode",
+        "node-salem",
+        "node-tamil-nadu",
+        "node-karnataka",
+        "node-kerala"
+      ]
+    },
+    {
+      "id": "flow-domain-01",
+      "indicator": "portal-review.example.net",
+      "type": "Domain/URL",
+      "localCount": 2,
+      "districtCount": 3,
+      "stateCount": 7,
+      "interStateCount": 0,
+      "highestLevelReached": "State",
+      "officerVerifiedStatus": "Officer Verified",
+      "campaignIds": [
+        "CL-103",
+        "CL-125"
+      ],
+      "matchedNodeIds": [
+        "node-erode",
+        "node-coimbatore",
+        "node-tamil-nadu"
+      ]
+    },
+    {
+      "id": "flow-social-01",
+      "indicator": "t.me/invest_demo_01",
+      "type": "Social Handle",
+      "localCount": 1,
+      "districtCount": 3,
+      "stateCount": 6,
+      "interStateCount": 4,
+      "highestLevelReached": "Inter-State",
+      "officerVerifiedStatus": "Pending Review",
+      "campaignIds": [
+        "CL-103"
+      ],
+      "matchedNodeIds": [
+        "node-erode",
+        "node-tamil-nadu",
+        "node-karnataka"
+      ]
+    },
+    {
+      "id": "flow-ip-01",
+      "indicator": "192.0.2.41",
+      "type": "IP Address",
+      "localCount": 1,
+      "districtCount": 2,
+      "stateCount": 4,
+      "interStateCount": 0,
+      "highestLevelReached": "State",
+      "officerVerifiedStatus": "Unverified Lead",
+      "campaignIds": [
+        "CL-103",
+        "CL-131"
+      ],
+      "matchedNodeIds": [
+        "node-salem",
+        "node-tamil-nadu"
+      ]
+    },
+    {
+      "id": "flow-email-01",
+      "indicator": "analyst@example.invalid",
+      "type": "Email",
+      "localCount": 1,
+      "districtCount": 2,
+      "stateCount": 0,
+      "interStateCount": 0,
+      "highestLevelReached": "District",
+      "officerVerifiedStatus": "Pending Review",
+      "campaignIds": [
+        "CL-125"
+      ],
+      "matchedNodeIds": [
+        "node-coimbatore"
+      ]
+    },
+    {
+      "id": "flow-ssl-01",
+      "indicator": "SHA256:9f4a…c21e",
+      "type": "SSL Certificate",
+      "localCount": 1,
+      "districtCount": 1,
+      "stateCount": 3,
+      "interStateCount": 0,
+      "highestLevelReached": "State",
+      "officerVerifiedStatus": "Unverified Lead",
+      "campaignIds": [
+        "CL-103",
+        "CL-117"
+      ],
+      "matchedNodeIds": [
+        "node-tamil-nadu"
+      ]
+    }
+  ],
+  "reports": [],
+  "auditLogs": [
+    {
+      "id": "AUD-105",
+      "time": "19 Apr 2026 · 06:10 PM",
+      "officer": "SI. Karthik R",
+      "action": "Officer verification recorded",
+      "target": "DEMO-CC-0490",
+      "complaintId": "DEMO-CC-0490",
+      "result": "Success"
+    },
+    {
+      "id": "AUD-104",
+      "time": "18 Apr 2026 · 06:55 PM",
+      "officer": "Cyber Sentinel Engine (Demo)",
+      "action": "Simulated risk score computed (84/100)",
+      "target": "DEMO-CC-0481",
+      "complaintId": "DEMO-CC-0481",
+      "result": "Simulated"
+    },
+    {
+      "id": "AUD-103",
+      "time": "18 Apr 2026 · 06:40 PM",
+      "officer": "SI. Karthik R",
+      "action": "Evidence integrity verified (SHA-256)",
+      "target": "EVD-DEMO-140",
+      "complaintId": "DEMO-CC-0481",
+      "result": "Success"
+    },
+    {
+      "id": "AUD-102",
+      "time": "15 Apr 2026 · 10:42 AM",
+      "officer": "SI. Karthik R",
+      "action": "Simulated website capture archived",
+      "target": "portal-review.example.net",
+      "complaintId": "DEMO-CC-0481",
+      "result": "Simulated"
+    }
+  ]
+}

@@ -1,0 +1,1217 @@
+openapi: 3.1.0
+info:
+  title: CYBER SENTINEL AI — Backend REST API Contract
+  version: 1.0.0
+  description: >
+    Authoritative machine-readable OpenAPI 3.1.0 specification matching the React frontend
+    API client (src/lib/investigation-api.ts) and domain model (src/lib/investigation-model.ts).
+    Covers all 22 core endpoints in API_ENDPOINT_CONTRACTS plus 2 indicator routes (24 total).
+    Frozen backend stack: Python FastAPI, PostgreSQL, Ollama qwen2.5:3b, Playwright, Docker.
+servers:
+  - url: http://localhost:8000
+    description: Local FastAPI development server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Complaints
+  - name: Indicators
+  - name: Correlation
+  - name: Website
+  - name: Payment
+  - name: Risk
+  - name: Graphs
+  - name: Evidence
+  - name: Reports
+  - name: Audit
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      summary: Verify FastAPI service and PostgreSQL readiness
+      security: []
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackendHealthResult"
+        "503":
+          description: Database or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate officer and issue short-lived JWT Bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              additionalProperties: false
+              properties:
+                identifier:
+                  type: string
+                  minLength: 3
+                  description: Officer email or badge number (case-insensitive)
+                password:
+                  type: string
+                  minLength: 6
+      responses:
+        "200":
+          description: Authenticated officer session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Validate active Bearer token and return current officer profile
+      responses:
+        "200":
+          description: Active officer profile
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [officer]
+                properties:
+                  officer:
+                    $ref: "#/components/schemas/OfficerProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke active JWT jti and close officer session
+      responses:
+        "200":
+          description: Token revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/complaints:
+    get:
+      tags: [Complaints]
+      summary: List complaints with district, status, verification, and search filters
+      parameters:
+        - name: district
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [New, "Under investigation", "Awaiting evidence", Resolved]
+        - name: verification_status
+          in: query
+          schema:
+            $ref: "#/components/schemas/VerificationStatus"
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated complaints list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CentralComplaintRecord"
+                  total: { type: integer, minimum: 0 }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    post:
+      tags: [Complaints]
+      summary: Create complaint with unique ID and run grounded indicator extraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewComplaintDraft"
+      responses:
+        "201":
+          description: Complaint created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralComplaintRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Duplicate complaint detected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/complaints/validate:
+    post:
+      tags: [Complaints]
+      summary: Validate complaint intake draft and preview extracted multilingual indicators
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewComplaintDraft"
+      responses:
+        "200":
+          description: Validation and extraction preview result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/complaints/bulk-import:
+    post:
+      tags: [Complaints]
+      summary: Validate and bulk-import CSV/XLSX rows with fingerprint deduplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows, sourceFileName]
+              properties:
+                sourceFileName:
+                  type: string
+                  pattern: '.*\.(csv|xlsx|xls|json)$'
+                rows:
+                  type: array
+                  maxItems: 5000
+                  items:
+                    $ref: "#/components/schemas/NewComplaintDraft"
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Max 10 MB CSV/XLSX spreadsheet parsed with read_only openpyxl
+      responses:
+        "201":
+          description: Bulk import summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, duplicates, rejected]
+                properties:
+                  imported:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CentralComplaintRecord"
+                  duplicates: { type: integer, minimum: 0 }
+                  rejected: { type: integer, minimum: 0 }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/complaints/{id}/verification:
+    patch:
+      tags: [Complaints]
+      summary: Record officer verification decision on a complaint (officer derived from JWT)
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verification_status]
+              properties:
+                verification_status:
+                  $ref: "#/components/schemas/VerificationStatus"
+                note:
+                  type: string
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Updated complaint with verification standing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralComplaintRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/indicators:
+    get:
+      tags: [Indicators]
+      summary: List extracted digital indicators (auxiliary route documented in API_CONTRACT_AUDIT.md)
+      parameters:
+        - name: complaint_id
+          in: query
+          schema: { type: string }
+        - name: node_type
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated indicators list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CentralIndicatorRecord"
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/indicators/{id}/verify:
+    patch:
+      tags: [Indicators]
+      summary: Update officer verification status on an indicator (auxiliary route)
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verification_status]
+              properties:
+                verification_status:
+                  $ref: "#/components/schemas/VerificationStatus"
+      responses:
+        "200":
+          description: Updated indicator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralIndicatorRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/complaints/{id}/correlate:
+    post:
+      tags: [Correlation]
+      summary: Correlate extracted indicators against campaigns and regional tiers
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [complaint_id]
+              properties:
+                complaint_id: { type: string }
+      responses:
+        "200":
+          description: Correlation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrelationResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/complaints/{id}/website-analysis:
+    post:
+      tags: [Website]
+      summary: Execute isolated Playwright Docker sandbox inspection with SSRF protection
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  maxLength: 2048
+                  description: Only http:// or https:// public URLs permitted
+      responses:
+        "200":
+          description: Website inspection result (including safety_blocked or unavailable statuses)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteFinding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: SSRF policy blocked private/loopback/metadata IP target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "503":
+          description: Isolated sandbox worker unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "504":
+          description: Sandbox navigation timed out (15s cap)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+
+  /api/v1/complaints/{id}/payment-analysis:
+    post:
+      tags: [Payment]
+      summary: Analyze payment references and cross-case indicator reuse
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [complaint_id]
+              properties:
+                complaint_id: { type: string }
+      responses:
+        "200":
+          description: Payment findings list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PaymentFinding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/complaints/{id}/risk-score:
+    post:
+      tags: [Risk]
+      summary: Compute deterministic evidence-backed Investigative Risk Score (not fraud probability)
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [complaint_id]
+              properties:
+                complaint_id: { type: string }
+      responses:
+        "200":
+          description: Risk assessment breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskAssessment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/graphs/fraud-network:
+    get:
+      tags: [Graphs]
+      summary: Fetch Fraud Network Graph nodes and typed edges
+      parameters:
+        - name: complaint_id
+          in: query
+          schema: { type: string }
+        - name: campaign_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Fraud graph payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges]
+                properties:
+                  nodes: { type: array, items: { type: object } }
+                  edges: { type: array, items: { type: object } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/graphs/behavioural-similarity:
+    get:
+      tags: [Graphs]
+      summary: Fetch Campaign-to-Campaign Behavioural Similarity Graph
+      parameters:
+        - name: campaign_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Behavioural similarity graph payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campaigns, edges]
+                properties:
+                  campaigns: { type: array, items: { type: object } }
+                  edges: { type: array, items: { type: object } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/graphs/intelligence-network:
+    get:
+      tags: [Graphs]
+      summary: Fetch 5-tier Intelligence Network Graph (L1 Local to L5 National inactive) and PSI flows
+      parameters:
+        - name: tier
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Intelligence network payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges, flows]
+                properties:
+                  nodes: { type: array, items: { type: object } }
+                  edges: { type: array, items: { type: object } }
+                  flows: { type: array, items: { type: object } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/evidence:
+    get:
+      tags: [Evidence]
+      summary: List evidence records with server-generated SHA-256 digests
+      parameters:
+        - name: complaint_id
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated evidence list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CentralEvidenceRecord"
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Evidence]
+      summary: Register evidence artifact and compute server SHA-256 digest & Evidence ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [complaint_id, type, title, summary]
+              properties:
+                complaint_id: { type: string }
+                indicator_id: { type: ["string", "null"] }
+                type: { type: string, maxLength: 120 }
+                title: { type: string, minLength: 2, maxLength: 240 }
+                summary: { type: string, maxLength: 2000 }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [complaint_id, type, title, file]
+              properties:
+                complaint_id: { type: string }
+                indicator_id: { type: string }
+                type: { type: string }
+                title: { type: string }
+                summary: { type: string }
+                file:
+                  type: string
+                  format: binary
+                  description: Max 25 MB; allowed MIME types image/png, image/jpeg, application/pdf, text/plain, application/json, text/csv
+      responses:
+        "201":
+          description: Evidence registered with server SHA-256
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralEvidenceRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/evidence/{id}/verification:
+    patch:
+      tags: [Evidence]
+      summary: Update evidence custody and officer verification status
+      parameters:
+        - $ref: "#/components/parameters/EntityIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verification_status]
+              properties:
+                verification_status:
+                  $ref: "#/components/schemas/VerificationStatus"
+      responses:
+        "200":
+          description: Updated evidence verification status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, verificationStatus, custodyStatus]
+                properties:
+                  id: { type: string }
+                  verificationStatus:
+                    $ref: "#/components/schemas/VerificationStatus"
+                  custodyStatus:
+                    type: string
+                    enum: ["Integrity verified", "Awaiting review", "Pending hash"]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports:
+    get:
+      tags: [Reports]
+      summary: List generated investigation reports and statutory draft notices
+      parameters:
+        - name: complaint_id
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated report list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GeneratedReportRecord"
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/reports/generate:
+    post:
+      tags: [Reports]
+      summary: Generate server-side report or draft Section 94 BNSS / Section 79(3)(b) IT Act notice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [complaint_id, report_type]
+              properties:
+                complaint_id: { type: string }
+                report_type:
+                  type: string
+                  enum:
+                    - Investigation report
+                    - Website analysis report
+                    - Payment analysis report
+                    - Evidence custody summary
+                    - Draft preservation notice
+                    - Section 94 BNSS Notice
+      responses:
+        "201":
+          description: Report draft generated (never auto-dispatched)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedReportRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/audit-logs:
+    get:
+      tags: [Audit]
+      summary: Retrieve append-only officer and system audit trail
+      parameters:
+        - name: complaint_id
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated audit log records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CentralAuditRecord"
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    EntityIdParam:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, minLength: 2, maxLength: 64 }
+    LimitParam:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    OffsetParam:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  responses:
+    Unauthorized:
+      description: Missing, expired, invalid, or revoked JWT Bearer token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+    Forbidden:
+      description: Officer role lacks required permission
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+    NotFound:
+      description: Requested record not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+    ValidationError:
+      description: Schema or input validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+    RateLimited:
+      description: Rate limit exceeded; see Retry-After header
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+    ServerError:
+      description: Internal backend error (sanitized, no traceback)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorEnvelope"
+
+  schemas:
+    ApiErrorEnvelope:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+        code: { type: string }
+        request_id: { type: string }
+
+    VerificationStatus:
+      type: string
+      enum:
+        - Simulated — Unverified
+        - Pending Officer Review
+        - Officer Verified (Demo)
+        - Needs Review
+        - Rejected
+
+    DataProvenanceOrigin:
+      type: string
+      enum: [SYNTHETIC_DEMO, SERVER_GENERATED]
+
+    BackendHealthResult:
+      type: object
+      required: [status, service]
+      properties:
+        status: { type: string, const: ok }
+        service: { type: string }
+        version: { type: string }
+        database: { type: string }
+        authRequired: { type: boolean }
+
+    OfficerProfile:
+      type: object
+      required: [id, name, badgeNumber, designation, role, unit, district, email, sourceMode]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        badgeNumber: { type: string }
+        designation: { type: string }
+        role:
+          type: string
+          enum:
+            - Investigating Officer
+            - Supervisory Inspector
+            - Senior Investigator
+            - Intelligence Officer
+        unit: { type: string }
+        district: { type: string }
+        email: { type: string, format: email }
+        sourceMode: { type: string, enum: [SYNTHETIC_DEMO, FASTAPI_BACKEND] }
+
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, officer]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: bearer }
+        officer:
+          $ref: "#/components/schemas/OfficerProfile"
+
+    NewComplaintDraft:
+      type: object
+      required: [district, category, lossNumeric, narrative]
+      properties:
+        district: { type: string, minLength: 2, maxLength: 100 }
+        category: { type: string, minLength: 2, maxLength: 120 }
+        lossNumeric: { type: number, minimum: 0 }
+        narrative: { type: string, minLength: 12, maxLength: 10000 }
+        upiId: { type: string }
+        phone: { type: string }
+        domain: { type: string }
+        email: { type: string }
+        sourceFileName: { type: string }
+
+    ValidationResult:
+      type: object
+      required: [valid, checkedFields, warnings, extractedPreview]
+      properties:
+        valid: { type: boolean }
+        checkedFields: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        extractedPreview:
+          type: array
+          items:
+            type: object
+            required: [value, nodeType]
+            properties:
+              value: { type: string }
+              normalizedValue: { type: string }
+              originalSourceText: { type: string }
+              sourcePosition:
+                type: object
+                properties:
+                  start: { type: integer }
+                  end: { type: integer }
+              extractionMethod:
+                type: string
+                enum: [regex, ollama_qwen2.5_3b, hybrid, manual]
+              confidence: { type: string }
+              nodeType: { type: string }
+
+    WebsiteFinding:
+      type: object
+      required:
+        - url
+        - domain
+        - httpStatus
+        - redirectChain
+        - sslStatus
+        - suspiciousForms
+        - ipAddress
+        - nameserver
+        - registrar
+        - urgencySignals
+        - reviewedAt
+        - findingOrigin
+      properties:
+        investigationId: { type: string }
+        url: { type: string }
+        finalUrl: { type: string }
+        domain: { type: string }
+        httpStatus: { type: string }
+        redirectChain: { type: string }
+        sslStatus: { type: string }
+        suspiciousForms: { type: integer, minimum: 0 }
+        ipAddress: { type: string }
+        nameserver: { type: string }
+        registrar: { type: string }
+        urgencySignals: { type: array, items: { type: string } }
+        screenshotSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        inspectionStatus:
+          type: string
+          enum: [completed, safety_blocked, unavailable, timeout]
+        safetyBlockReason: { type: string }
+        reviewedAt: { type: string }
+        findingOrigin:
+          $ref: "#/components/schemas/VerificationStatus"
+        recordOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+
+    PaymentFinding:
+      type: object
+      required: [id, referenceType, value, gatewayName, reportedAmount, repeatedCount, verificationStatus]
+      properties:
+        id: { type: string }
+        referenceType:
+          type: string
+          enum: [UPI ID, Payment Gateway, Payment Link, Bank Reference]
+        value: { type: string }
+        gatewayName: { type: string }
+        reportedAmount: { type: string }
+        repeatedCount: { type: integer, minimum: 1 }
+        verificationStatus:
+          $ref: "#/components/schemas/VerificationStatus"
+
+    RiskAssessment:
+      type: object
+      required:
+        - compositeScore
+        - websiteRisk
+        - paymentRisk
+        - confidencePct
+        - category
+        - factors
+        - computedAt
+        - origin
+      properties:
+        compositeScore: { type: integer, minimum: 0, maximum: 100 }
+        websiteRisk: { type: integer, minimum: 0, maximum: 100 }
+        paymentRisk: { type: integer, minimum: 0, maximum: 100 }
+        confidencePct: { type: integer, minimum: 0, maximum: 100 }
+        category: { type: string, enum: [Elevated, Moderate, Low] }
+        triggeredRules: { type: array, items: { type: string } }
+        evidenceReferences: { type: array, items: { type: string } }
+        disclaimerLabel:
+          type: string
+          default: "Investigative Risk Score, Not Fraud Probability"
+        factors:
+          type: array
+          items:
+            type: object
+            required: [label, score, severity, evidenceSource, confidence]
+            properties:
+              label: { type: string }
+              score: { type: integer, minimum: 0, maximum: 100 }
+              severity: { type: string, enum: [High, Medium, Low] }
+              evidenceSource: { type: string }
+              confidence: { type: string, enum: [High, Medium, Low] }
+        computedAt: { type: string }
+        origin:
+          $ref: "#/components/schemas/VerificationStatus"
+
+    CentralComplaintRecord:
+      type: object
+      required:
+        - id
+        - date
+        - district
+        - category
+        - loss
+        - lossNumeric
+        - status
+        - priority
+        - assignedTo
+        - campaignId
+        - narrative
+        - intakeChannel
+        - completedSteps
+        - verificationStatus
+        - officerNotes
+        - websiteFinding
+        - paymentFindings
+        - riskAssessment
+      properties:
+        id: { type: string }
+        date: { type: string }
+        district: { type: string }
+        category: { type: string }
+        loss: { type: string }
+        lossNumeric: { type: number }
+        status: { type: string, enum: [New, "Under investigation", "Awaiting evidence", Resolved] }
+        priority: { type: string, enum: [High, Medium, Low] }
+        assignedTo: { type: string }
+        campaignId: { type: string }
+        narrative: { type: string }
+        intakeChannel: { type: string }
+        completedSteps: { type: array, items: { type: string } }
+        verificationStatus:
+          $ref: "#/components/schemas/VerificationStatus"
+        verifiedBy: { type: ["string", "null"] }
+        verifiedAt: { type: ["string", "null"] }
+        officerNotes: { type: array, items: { type: string } }
+        websiteFinding:
+          oneOf:
+            - $ref: "#/components/schemas/WebsiteFinding"
+            - type: "null"
+        paymentFindings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentFinding"
+        riskAssessment:
+          oneOf:
+            - $ref: "#/components/schemas/RiskAssessment"
+            - type: "null"
+        recordOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+
+    CentralIndicatorRecord:
+      type: object
+      required:
+        - id
+        - value
+        - nodeType
+        - sourceComplaintIds
+        - campaignId
+        - risk
+        - confidence
+        - status
+        - verificationStatus
+        - firstObserved
+        - lastObserved
+        - note
+        - evidenceIds
+      properties:
+        id: { type: string }
+        value: { type: string }
+        normalizedValue: { type: string }
+        originalSourceText: { type: string }
+        sourcePosition:
+          type: object
+          properties:
+            start: { type: integer }
+            end: { type: integer }
+        extractionMethod:
+          type: string
+          enum: [regex, ollama_qwen2.5_3b, hybrid, manual]
+        languageDetected:
+          type: string
+          enum: [en, ta, tanglish, mixed]
+        nodeType: { type: string }
+        platformTag: { type: string, enum: [Instagram, Facebook, Telegram, WhatsApp] }
+        sourceComplaintIds: { type: array, items: { type: string } }
+        campaignId: { type: string }
+        risk: { type: string, enum: [High, Medium, Low] }
+        confidence: { type: string, enum: [High, Medium, Low] }
+        status: { type: string }
+        verificationStatus:
+          $ref: "#/components/schemas/VerificationStatus"
+        firstObserved: { type: string }
+        lastObserved: { type: string }
+        note: { type: string }
+        evidenceIds: { type: array, items: { type: string } }
+        recordOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+
+    CorrelationResult:
+      type: object
+      required:
+        - complaintId
+        - matchedCampaignId
+        - matchedCampaignName
+        - relatedComplaintIds
+        - sharedIndicators
+        - regionalTierMatched
+        - summary
+      properties:
+        complaintId: { type: string }
+        matchedCampaignId: { type: string }
+        matchedCampaignName: { type: string }
+        relatedComplaintIds: { type: array, items: { type: string } }
+        sharedIndicators: { type: array, items: { type: string } }
+        regionalTierMatched: { type: string, enum: [Local, District, State, Inter-State] }
+        summary: { type: string }
+
+    CentralEvidenceRecord:
+      type: object
+      required:
+        - id
+        - type
+        - title
+        - complaintIds
+        - indicatorIds
+        - collectedAt
+        - sha256
+        - custodyStatus
+        - verificationStatus
+        - officer
+        - summary
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        complaintIds: { type: array, items: { type: string } }
+        indicatorIds: { type: array, items: { type: string } }
+        collectedAt: { type: string }
+        sha256: { type: string }
+        storageReference: { type: string }
+        custodyStatus:
+          type: string
+          enum: ["Integrity verified", "Awaiting review", "Pending hash"]
+        verificationStatus:
+          $ref: "#/components/schemas/VerificationStatus"
+        officer: { type: string }
+        summary: { type: string }
+        recordOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+        hashOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+
+    GeneratedReportRecord:
+      type: object
+      required: [id, complaintId, reportType, createdAt, preparedBy, verificationStatus, content]
+      properties:
+        id: { type: string }
+        complaintId: { type: string }
+        reportType: { type: string }
+        createdAt: { type: string }
+        preparedBy: { type: string }
+        verificationStatus:
+          $ref: "#/components/schemas/VerificationStatus"
+        content: { type: string }
+        evidenceReferences: { type: array, items: { type: string } }
+        riskScoreSnapshot: { type: ["integer", "null"] }
+        legalReviewStatus:
+          type: string
+          enum:
+            - Draft — Requires Authorized Human & Legal Review
+            - Under Legal Review
+            - Approved for Official Channel
+        contentSha256: { type: string }
+        recordOrigin:
+          $ref: "#/components/schemas/DataProvenanceOrigin"
+        generationStatus:
+          type: string
+          enum: [Generated, Draft, Queued, Failed]
+
+    CentralAuditRecord:
+      type: object
+      required: [id, time, officer, action, target, result]
+      properties:
+        id: { type: string }
+        time: { type: string }
+        officer: { type: string }
+        action: { type: string }
+        target: { type: string }
+        complaintId: { type: string }
+        result: { type: string, enum: [Success, Draft, Simulated, Error] }

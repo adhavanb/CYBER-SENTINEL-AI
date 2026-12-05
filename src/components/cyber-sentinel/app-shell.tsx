@@ -17,6 +17,7 @@ import {
   FolderCheck,
   Globe,
   Home,
+  LogOut,
   Menu,
   Network,
   RotateCcw,
@@ -51,6 +52,9 @@ import {
   InvestigationProvider,
   useInvestigation,
 } from "@/components/cyber-sentinel/investigation-context";
+import { shouldBlockProtectedRoute, useAuth } from "@/components/cyber-sentinel/auth-context";
+import { BackendConnectionIndicator } from "@/components/cyber-sentinel/api-status-ui";
+import { OfficerLoginScreen } from "@/components/cyber-sentinel/officer-login-screen";
 
 const icons: Record<ScreenId, LucideIcon> = {
   dashboard: Home,
@@ -168,13 +172,13 @@ function TamilNaduPoliceCrest() {
   );
 }
 
-function OfficerAvatar() {
+function OfficerAvatar({ label = "Officer" }: { label?: string }) {
   return (
     <svg
       viewBox="0 0 40 40"
       className="size-9 shrink-0 rounded-full border border-[#CBD5E1] bg-[#E2EBF8]"
       role="img"
-      aria-label="SI. Karthik R"
+      aria-label={label}
     >
       <rect width="40" height="40" fill="#DDE7F4" />
       {/* Khaki uniform shoulders */}
@@ -478,6 +482,8 @@ function BrandLockup() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigate = useNavigate();
+  const { runtime, officer, isAuthenticated, signOut } = useAuth();
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
   const currentId = currentPath === "/" ? "dashboard" : (currentPath.split("/")[1] ?? "");
   const screen = getScreenDefinition(currentId);
@@ -494,9 +500,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isStandalone) return <div className="min-h-screen bg-[#F4F7FC]">{children}</div>;
 
+  if (
+    shouldBlockProtectedRoute({
+      runtimeMode: runtime.mode,
+      isAuthenticated,
+      screenId: currentId,
+    })
+  ) {
+    return (
+      <OfficerLoginScreen
+        gateReason={
+          runtime.isLiveBackend
+            ? `Authentication with FastAPI (${runtime.apiBaseUrl}) is required before accessing "${screen.title}".`
+            : `You signed out of the demonstration session. Select an officer profile to reopen "${screen.title}".`
+        }
+      />
+    );
+  }
+
   const isGraphPage = ["fraud-network", "campaign-similarity", "intelligence-sharing"].includes(
     currentId,
   );
+  const activeOfficerName = officer?.name ?? "SI. Karthik R";
+  const activeOfficerRole = officer?.role ?? "Investigating Officer";
 
   return (
     <InvestigationProvider>
@@ -544,6 +570,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <div className="flex-1" />
 
+            <BackendConnectionIndicator compact />
+
             <GlobalSearch />
 
             <Link
@@ -566,13 +594,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label="Open officer profile menu"
                   className="flex shrink-0 items-center gap-2.5 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D63D5]/40"
                 >
-                  <OfficerAvatar />
+                  <OfficerAvatar label={activeOfficerName} />
                   <span className="hidden sm:block">
                     <span className="block text-[13px] font-bold leading-tight text-[#0F2447]">
-                      SI. Karthik R
+                      {activeOfficerName}
                     </span>
                     <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">
-                      Investigating Officer
+                      {activeOfficerRole}
                     </span>
                   </span>
                   <ChevronDown
@@ -581,12 +609,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel>
-                  <span className="block text-xs font-semibold text-[#0F2447]">SI. Karthik R</span>
-                  <span className="block text-[11px] font-normal text-muted-foreground">
-                    Tamil Nadu Police · Cyber Crime Wing
+                  <span className="block text-xs font-semibold text-[#0F2447]">
+                    {activeOfficerName}
                   </span>
+                  <span className="block text-[11px] font-normal text-muted-foreground">
+                    {officer?.unit ?? "Tamil Nadu Police · Cyber Crime Wing"}
+                  </span>
+                  {officer?.badgeNumber && (
+                    <span className="mt-0.5 block font-mono text-[10px] font-normal text-muted-foreground">
+                      {officer.badgeNumber} · {officer.district}
+                    </span>
+                  )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
@@ -613,8 +648,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ResetDemoMenuItem />
                 <DropdownMenuItem asChild>
                   <Link to="/$screen" params={{ screen: "login" }}>
-                    <ShieldCheck /> Officer Sign-In Demo
+                    <ShieldCheck /> Switch Officer / Login
                   </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void signOut().then(() => {
+                      toast.info("Signed out. Officer authentication required to continue.");
+                      void navigate({ to: "/$screen", params: { screen: "login" } });
+                    });
+                  }}
+                >
+                  <LogOut /> Sign Out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -634,8 +679,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </main>
             {!isGraphPage && (
               <footer className="border-t border-[#DCE4F0] bg-white px-4 py-2.5 text-center text-[11px] text-[#475569]">
-                <strong className="font-semibold text-[#0F2447]">{SYNTHETIC_DEMO_BANNER}</strong> ·
-                Local browser demo storage only (no live NCRP or police database connectivity)
+                {runtime.isLiveBackend ? (
+                  <>
+                    <strong className="font-semibold text-[#0F2447]">
+                      FASTAPI BACKEND MODE ({runtime.apiBaseUrl})
+                    </strong>{" "}
+                    · Evidence hashes and report IDs reflect configured backend responses when
+                    connected
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-semibold text-[#0F2447]">
+                      {SYNTHETIC_DEMO_BANNER}
+                    </strong>{" "}
+                    · Local browser demo storage only (no live NCRP or police database connectivity)
+                  </>
+                )}
               </footer>
             )}
           </div>
@@ -646,7 +705,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function ResetDemoMenuItem() {
+  const { runtime } = useAuth();
   const { resetDemoDataset } = useInvestigation();
+  if (runtime.isLiveBackend) return null;
   return (
     <DropdownMenuItem
       onSelect={() => {

@@ -70,7 +70,14 @@ import {
   type VerificationStatus,
 } from "@/lib/investigation-model";
 import {
+  ApiStateBanner,
+  ProvenanceBadge,
+  ReportStatusBadge,
+} from "@/components/cyber-sentinel/api-status-ui";
+import {
   getApiRuntimeInfo,
+  mapApiErrorToUiState,
+  type ApiUiState,
   type CorrelationResult,
   type ValidationResult,
 } from "@/lib/investigation-api";
@@ -164,49 +171,11 @@ function StatusAlert({
   message,
   onRetry,
 }: {
-  state: "idle" | "loading" | "success" | "error";
+  state: ApiUiState;
   message: string;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
 }) {
-  if (state === "idle" || !message) return null;
-  if (state === "loading") {
-    return (
-      <div
-        role="status"
-        className="flex items-center gap-2 rounded-lg border border-[#C7DCF8] bg-[#F0F7FF] px-3 py-2 text-xs font-medium text-[#1D4073]"
-      >
-        <Loader2 className="size-4 animate-spin text-[#1D63D5]" aria-hidden="true" />
-        <span>{message}</span>
-      </div>
-    );
-  }
-  if (state === "error") {
-    return (
-      <div
-        role="alert"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-      >
-        <span className="flex items-center gap-2 font-medium">
-          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          {message}
-        </span>
-        {onRetry && (
-          <Button size="sm" variant="outline" onClick={onRetry} className="h-7 text-xs">
-            Retry
-          </Button>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div
-      role="status"
-      className="flex items-center gap-2 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#166534]"
-    >
-      <CheckCircle2 className="size-4 shrink-0 text-[#16A34A]" aria-hidden="true" />
-      <span>{message}</span>
-    </div>
-  );
+  return <ApiStateBanner state={state} message={message} {...(onRetry ? { onRetry } : {})} />;
 }
 
 function IndicatorEvidenceDrawerCard({
@@ -340,7 +309,7 @@ export function UnifiedUploadComplaintsScreen() {
   );
   const [simulateError, setSimulateError] = useState(false);
 
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ApiUiState>("idle");
   const [statusMsg, setStatusMsg] = useState("");
   const [progress, setProgress] = useState(0);
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null);
@@ -368,7 +337,7 @@ export function UnifiedUploadComplaintsScreen() {
     if (!res.ok) {
       setProgress(0);
       setValidationResult(null);
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setStatusMsg(res.error);
       toast.error(res.error);
       return;
@@ -394,7 +363,7 @@ export function UnifiedUploadComplaintsScreen() {
     const res = await ingestValidatedComplaint(buildDraft());
     if (!res.ok) {
       setProgress(0);
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setStatusMsg(res.error);
       toast.error(res.error);
       return;
@@ -1408,7 +1377,7 @@ export function UnifiedInvestigationWorkspaceScreen() {
   } = useInvestigation();
 
   const [tab, setTab] = useState("correlation");
-  const [corrStatus, setCorrStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [corrStatus, setCorrStatus] = useState<ApiUiState>("idle");
   const [corrMsg, setCorrMsg] = useState("");
   const [corrResult, setCorrResult] = useState<CorrelationResult | null>(null);
   const [verifyNote, setVerifyNote] = useState("");
@@ -1426,7 +1395,7 @@ export function UnifiedInvestigationWorkspaceScreen() {
     setCorrMsg(`Running simulated intelligence correlation for ${activeComplaint.id}…`);
     const res = await runCorrelation(activeComplaint.id);
     if (!res.ok) {
-      setCorrStatus("error");
+      setCorrStatus(mapApiErrorToUiState(res.errorKind));
       setCorrMsg(res.error);
       return;
     }
@@ -1792,7 +1761,7 @@ export function UnifiedWebsiteInvestigationScreen() {
     activeComplaint?.websiteFinding?.url ?? "https://portal-review.example.net/vip-desk",
   );
   const [simulateError, setSimulateError] = useState(false);
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
   if (!activeComplaint) return null;
@@ -1803,7 +1772,7 @@ export function UnifiedWebsiteInvestigationScreen() {
     setMessage(`Running offline simulated website review for ${activeComplaint.id}…`);
     const res = await runWebsiteReview(activeComplaint.id, urlInput, simulateError);
     if (!res.ok) {
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setMessage(res.error);
       toast.error(res.error);
       return;
@@ -1871,46 +1840,85 @@ export function UnifiedWebsiteInvestigationScreen() {
       </Card>
 
       {finding ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="rounded-md shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-sm">Website Snapshot · {finding.domain}</CardTitle>
-              <VerificationPill status={finding.findingOrigin} />
-            </CardHeader>
-            <CardContent className="grid gap-2.5 sm:grid-cols-2 text-xs">
-              {[
-                { label: "Target URL", value: finding.url },
-                { label: "HTTP Status", value: finding.httpStatus },
-                { label: "Redirect Chain", value: finding.redirectChain },
-                { label: "SSL Metadata", value: finding.sslStatus },
-                { label: "Resolved IP (Demo)", value: finding.ipAddress },
-                { label: "Nameserver (Demo)", value: finding.nameserver },
-              ].map((item) => (
-                <div key={item.label} className="rounded-sm border p-2.5">
-                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                  <p className="mt-0.5 break-all font-medium">{item.value}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+        <div className="space-y-4">
+          {finding.inspectionStatus === "safety_blocked" && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-md border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Sandbox Safety-Blocked Target</p>
+                <p className="mt-0.5">
+                  {finding.safetyBlockReason ||
+                    "Target URL resolved to a restricted or non-public network range and was blocked by sandbox SSRF policy."}
+                </p>
+              </div>
+            </div>
+          )}
+          {finding.inspectionStatus === "unavailable" && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155]"
+            >
+              <Globe className="mt-0.5 size-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Inspection Result Unavailable</p>
+                <p className="mt-0.5">
+                  The isolated sandbox could not retrieve a live snapshot for this URL. Retry when
+                  the target or sandbox service is reachable.
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card className="rounded-md shadow-none">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-sm">Website Snapshot · {finding.domain}</CardTitle>
+                <VerificationPill status={finding.findingOrigin} />
+              </CardHeader>
+              <CardContent className="grid gap-2.5 sm:grid-cols-2 text-xs">
+                {[
+                  { label: "Submitted URL", value: finding.url },
+                  ...(finding.finalUrl ? [{ label: "Final URL", value: finding.finalUrl }] : []),
+                  ...(finding.investigationId
+                    ? [{ label: "Investigation ID", value: finding.investigationId }]
+                    : []),
+                  { label: "HTTP Status", value: finding.httpStatus },
+                  { label: "Redirect Chain", value: finding.redirectChain },
+                  { label: "SSL Metadata", value: finding.sslStatus },
+                  { label: "Resolved IP", value: finding.ipAddress },
+                  { label: "Nameserver", value: finding.nameserver },
+                  ...(finding.screenshotSha256
+                    ? [{ label: "Screenshot SHA-256", value: finding.screenshotSha256 }]
+                    : []),
+                ].map((item) => (
+                  <div key={item.label} className="rounded-sm border p-2.5">
+                    <p className="text-[11px] text-muted-foreground">{item.label}</p>
+                    <p className="mt-0.5 break-all font-medium">{item.value}</p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
 
-          <Card className="rounded-md shadow-none">
-            <CardHeader>
-              <CardTitle className="text-sm">Simulated Content Signals</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5 text-xs">
-              {finding.urgencySignals.map((sig) => (
-                <div key={sig} className="flex gap-2 rounded-sm border bg-warning/5 p-2.5">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
-                  <span>{sig}</span>
-                </div>
-              ))}
-              <p className="pt-1 text-[11px] text-muted-foreground">
-                Reviewed {finding.reviewedAt} · Offline demonstration output only; no live website
-                was fetched.
-              </p>
-            </CardContent>
-          </Card>
+            <Card className="rounded-md shadow-none">
+              <CardHeader>
+                <CardTitle className="text-sm">Simulated Content Signals</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5 text-xs">
+                {finding.urgencySignals.map((sig) => (
+                  <div key={sig} className="flex gap-2 rounded-sm border bg-warning/5 p-2.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+                    <span>{sig}</span>
+                  </div>
+                ))}
+                <p className="pt-1 text-[11px] text-muted-foreground">
+                  Reviewed {finding.reviewedAt} · Offline demonstration output only; no live website
+                  was fetched.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       ) : (
         <Card className="rounded-md border-dashed shadow-none">
@@ -1932,7 +1940,7 @@ export function UnifiedWebsiteInvestigationScreen() {
 // ============================================================================
 export function UnifiedPaymentAnalysisScreen() {
   const { activeComplaint, runPaymentReview } = useInvestigation();
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
   if (!activeComplaint) return null;
@@ -1942,7 +1950,7 @@ export function UnifiedPaymentAnalysisScreen() {
     setMessage(`Correlating payment references for ${activeComplaint.id}…`);
     const res = await runPaymentReview(activeComplaint.id);
     if (!res.ok) {
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setMessage(res.error);
       return;
     }
@@ -2048,7 +2056,7 @@ export function UnifiedPaymentAnalysisScreen() {
 // ============================================================================
 export function UnifiedRiskAnalysisScreen() {
   const { activeComplaint, runRiskScoring } = useInvestigation();
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
   if (!activeComplaint) return null;
@@ -2058,7 +2066,7 @@ export function UnifiedRiskAnalysisScreen() {
     setMessage(`Computing provisional risk indicators for ${activeComplaint.id}…`);
     const res = await runRiskScoring(activeComplaint.id);
     if (!res.ok) {
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setMessage(res.error);
       return;
     }
@@ -2078,11 +2086,11 @@ export function UnifiedRiskAnalysisScreen() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold leading-tight">
-            Step 7 · Provisional Risk Scoring ({activeComplaint.id})
+            Step 7 · Investigative Risk Score ({activeComplaint.id})
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Deterministic simulated scoring based on extracted indicator reuse, website review, and
-            evidence standing.
+            <strong>Investigative Risk Score, Not Fraud Probability.</strong> Deterministic scoring
+            based on extracted indicator reuse, website review, and evidence standing.
           </p>
         </div>
         <div className="flex gap-2">
@@ -2187,8 +2195,8 @@ export function UnifiedEvidenceManagementScreen() {
     dataset,
     activeComplaint,
     getIndicatorsForComplaint,
-    registerEvidence,
-    setEvidenceVerificationStatus,
+    registerEvidenceAsync,
+    updateEvidenceVerificationAsync,
   } = useInvestigation();
 
   const [query, setQuery] = useState("");
@@ -2196,6 +2204,8 @@ export function UnifiedEvidenceManagementScreen() {
   const [evType, setEvType] = useState("Payment receipt extract");
   const [evTitle, setEvTitle] = useState("");
   const [evIndicatorId, setEvIndicatorId] = useState<string>("none");
+  const [evStatus, setEvStatus] = useState<ApiUiState>("idle");
+  const [evMessage, setEvMessage] = useState("");
 
   const activeIndicators = activeComplaint ? getIndicatorsForComplaint(activeComplaint.id) : [];
 
@@ -2214,21 +2224,52 @@ export function UnifiedEvidenceManagementScreen() {
     });
   }, [activeComplaint, dataset.evidence, onlyActiveCase, query]);
 
-  const handleRegister = (e: FormEvent) => {
-    e.preventDefault();
+  const handleRegister = async (e?: FormEvent) => {
+    e?.preventDefault();
     if (!activeComplaint || !evTitle.trim()) {
-      toast.error("Provide an evidence title to register a synthetic record.");
+      setEvStatus("error");
+      setEvMessage("Provide an evidence title to register an evidence record.");
+      toast.error("Provide an evidence title to register an evidence record.");
       return;
     }
-    const created = registerEvidence({
+    setEvStatus("loading");
+    setEvMessage(`Registering evidence item and computing SHA-256 hash for ${activeComplaint.id}…`);
+    const res = await registerEvidenceAsync({
       complaintId: activeComplaint.id,
       ...(evIndicatorId !== "none" ? { indicatorId: evIndicatorId } : {}),
       type: evType,
       title: evTitle.trim(),
-      summary: `Registered during synthetic demo workflow for ${activeComplaint.id}.`,
+      summary: `Registered during investigation workflow for ${activeComplaint.id}.`,
     });
+    if (!res.ok) {
+      setEvStatus(mapApiErrorToUiState(res.errorKind));
+      setEvMessage(res.error);
+      toast.error(res.error);
+      return;
+    }
     setEvTitle("");
-    toast.success(`Registered ${created.id} and linked to ${activeComplaint.id}.`);
+    setEvStatus("success");
+    const hashLabel =
+      res.data.hashOrigin === "SERVER_GENERATED" ? "server-generated SHA-256" : "demo SHA-256";
+    setEvMessage(
+      `Registered ${res.data.id} with ${hashLabel} and linked to ${activeComplaint.id}.`,
+    );
+    toast.success(`Registered ${res.data.id} and linked to ${activeComplaint.id}.`);
+  };
+
+  const handleVerificationChange = async (evidenceId: string, nextStatus: VerificationStatus) => {
+    setEvStatus("loading");
+    setEvMessage(`Updating verification status for ${evidenceId}…`);
+    const res = await updateEvidenceVerificationAsync(evidenceId, nextStatus);
+    if (!res.ok) {
+      setEvStatus(mapApiErrorToUiState(res.errorKind));
+      setEvMessage(res.error);
+      toast.error(res.error);
+      return;
+    }
+    setEvStatus("success");
+    setEvMessage(`${evidenceId} verification status updated to ${res.data.verificationStatus}.`);
+    toast.success(`${evidenceId} updated to ${res.data.verificationStatus}.`);
   };
 
   return (
@@ -2241,8 +2282,9 @@ export function UnifiedEvidenceManagementScreen() {
             Step 11 · Evidence Management &amp; Integrity Tracking
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Every evidence artifact is linked to its Complaint ID(s) and extracted indicators, with
-            explicit Simulated vs Officer Verified status.
+            Every evidence artifact displays its Evidence ID, SHA-256 digest provenance
+            (Server-Generated vs Demo Hash), linked Complaint ID(s), and Officer Verification
+            status.
           </p>
         </div>
         <Button asChild>
@@ -2252,10 +2294,12 @@ export function UnifiedEvidenceManagementScreen() {
         </Button>
       </div>
 
+      <StatusAlert state={evStatus} message={evMessage} onRetry={() => void handleRegister()} />
+
       <Card className="rounded-md shadow-none">
         <CardContent className="p-4">
           <form
-            onSubmit={handleRegister}
+            onSubmit={(e) => void handleRegister(e)}
             className="grid gap-3 md:grid-cols-[180px_1fr_200px_auto] md:items-end"
           >
             <div className="space-y-1">
@@ -2310,8 +2354,13 @@ export function UnifiedEvidenceManagementScreen() {
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit">
-              <Plus className="size-4" /> Register Evidence
+            <Button type="submit" disabled={evStatus === "loading"}>
+              {evStatus === "loading" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Plus className="size-4" />
+              )}
+              Register Evidence
             </Button>
           </form>
         </CardContent>
@@ -2345,7 +2394,7 @@ export function UnifiedEvidenceManagementScreen() {
                 <TableHead>Evidence ID</TableHead>
                 <TableHead>Type &amp; Title</TableHead>
                 <TableHead>Complaint(s)</TableHead>
-                <TableHead>SHA-256</TableHead>
+                <TableHead>SHA-256 Digest</TableHead>
                 <TableHead>Verification</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
@@ -2354,7 +2403,16 @@ export function UnifiedEvidenceManagementScreen() {
               {filtered.length > 0 ? (
                 filtered.map((ev) => (
                   <TableRow key={ev.id}>
-                    <TableCell className="font-semibold">{ev.id}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="font-semibold text-[#0F2447]">{ev.id}</span>
+                        <ProvenanceBadge
+                          origin={ev.recordOrigin}
+                          serverLabel="Server ID"
+                          demoLabel="Demo ID"
+                        />
+                      </div>
+                    </TableCell>
                     <TableCell className="text-xs">
                       <p className="font-medium">{ev.title}</p>
                       <p className="text-[11px] text-muted-foreground">{ev.type}</p>
@@ -2362,8 +2420,17 @@ export function UnifiedEvidenceManagementScreen() {
                     <TableCell className="text-xs font-medium text-[#1D4073]">
                       {ev.complaintIds.join(", ")}
                     </TableCell>
-                    <TableCell className="font-mono text-[11px] text-muted-foreground">
-                      {ev.sha256}
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {ev.sha256}
+                        </span>
+                        <ProvenanceBadge
+                          origin={ev.hashOrigin}
+                          serverLabel="Server SHA-256"
+                          demoLabel="Demo Hash"
+                        />
+                      </div>
                     </TableCell>
                     <TableCell>
                       <VerificationPill status={ev.verificationStatus} />
@@ -2372,10 +2439,10 @@ export function UnifiedEvidenceManagementScreen() {
                       <select
                         aria-label={`Set verification status for ${ev.id}`}
                         value={ev.verificationStatus}
+                        disabled={evStatus === "loading"}
                         onChange={(event) => {
                           const nextStatus = event.target.value as VerificationStatus;
-                          setEvidenceVerificationStatus(ev.id, nextStatus);
-                          toast.success(`${ev.id} updated to ${nextStatus}.`);
+                          void handleVerificationChange(ev.id, nextStatus);
                         }}
                         className="h-7 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                       >
@@ -2411,7 +2478,7 @@ export function UnifiedEvidenceManagementScreen() {
 export function UnifiedReportsScreen() {
   const { dataset, activeComplaint, setActiveComplaintId, generateReport } = useInvestigation();
   const [reportType, setReportType] = useState("Investigation report");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
   const [latestDraft, setLatestDraft] = useState<string>("");
   const activeId = activeComplaint?.id ?? "";
@@ -2424,25 +2491,29 @@ export function UnifiedReportsScreen() {
 
   if (!activeComplaint) return null;
 
-  const existingForCase = dataset.reports.find((r) => r.complaintId === activeComplaint.id);
+  const existingForCase = dataset.reports.find(
+    (r) => r.complaintId === activeComplaint.id && r.reportType === reportType,
+  );
   const previewText =
     latestDraft ||
     existingForCase?.content ||
-    `Click "Generate Report Draft" to compile live indicators, website/payment analysis, risk score, evidence hashes, and verification standing for ${activeComplaint.id}.`;
+    `Click "Generate Report Draft" to compile live ${reportType} content for ${activeComplaint.id}.`;
 
   const handleGenerate = async () => {
     setStatus("loading");
     setMessage(`Compiling live investigation dossier for ${activeComplaint.id}…`);
     const res = await generateReport(activeComplaint.id, reportType);
     if (!res.ok) {
-      setStatus("error");
+      setStatus(mapApiErrorToUiState(res.errorKind));
       setMessage(res.error);
       return;
     }
     setLatestDraft(res.data.content);
     setStatus("success");
+    const originNote =
+      res.data.recordOrigin === "SERVER_GENERATED" ? "Server Report ID" : "Demo Report ID";
     setMessage(
-      `Generated ${res.data.id} for ${activeComplaint.id} (${res.data.verificationStatus}).`,
+      `Generated ${res.data.id} (${originNote}) for ${activeComplaint.id} · Status: ${res.data.generationStatus ?? "Draft"}.`,
     );
     toast.success(`Report ${res.data.id} generated.`);
   };
@@ -2538,7 +2609,15 @@ export function UnifiedReportsScreen() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rep-type">Report Template</Label>
-              <Select value={reportType} onValueChange={setReportType}>
+              <Select
+                value={reportType}
+                onValueChange={(nextType) => {
+                  setReportType(nextType);
+                  setLatestDraft("");
+                  setStatus("idle");
+                  setMessage("");
+                }}
+              >
                 <SelectTrigger id="rep-type">
                   <SelectValue />
                 </SelectTrigger>
@@ -2549,6 +2628,7 @@ export function UnifiedReportsScreen() {
                     "Payment analysis report",
                     "Evidence custody summary",
                     "Draft preservation notice",
+                    "Section 94 BNSS Notice",
                   ].map((tpl) => (
                     <SelectItem key={tpl} value={tpl}>
                       {tpl}
@@ -2605,7 +2685,44 @@ export function UnifiedReportsScreen() {
               <Download className="size-3.5" /> Export TXT
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DCE4F0] bg-[#F8FAFC] px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Report ID:</span>
+                <span className="font-mono font-semibold text-[#0F2447]">
+                  {existingForCase?.id ?? "Not generated yet"}
+                </span>
+                {existingForCase && (
+                  <ProvenanceBadge
+                    origin={existingForCase.recordOrigin}
+                    serverLabel="Server Report ID"
+                    demoLabel="Demo Report ID"
+                  />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">Generation Status:</span>
+                <ReportStatusBadge
+                  status={
+                    status === "error" || status === "timeout" || status === "server_unavailable"
+                      ? "Failed"
+                      : existingForCase
+                        ? (existingForCase.generationStatus ?? "Draft")
+                        : "Not Generated"
+                  }
+                />
+                {existingForCase?.createdAt && (
+                  <span className="text-[11px] text-muted-foreground">
+                    · {existingForCase.createdAt}
+                  </span>
+                )}
+              </div>
+              <div className="w-full text-[11px] text-[#475569]">
+                <span className="font-semibold text-[#0F2447]">Legal Review Status:</span>{" "}
+                {existingForCase?.legalReviewStatus ??
+                  "Draft — Requires Authorized Human & Legal Review (no automated notice sending)"}
+              </div>
+            </div>
             <pre
               aria-label="Generated report preview"
               className="max-h-[460px] overflow-auto whitespace-pre-wrap rounded-md border bg-[#FAFBFD] p-4 font-mono text-xs leading-5 text-[#0F1E3A]"

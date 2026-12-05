@@ -152,8 +152,25 @@ export const WORKFLOW_STEPS: readonly WorkflowStepMeta[] = [
   { number: 13, id: "report", label: "Report Generation", shortLabel: "Report", screen: "reports" },
 ] as const;
 
+export type DataProvenanceOrigin = "SYNTHETIC_DEMO" | "SERVER_GENERATED";
+
+export type ReportGenerationStatus = "Generated" | "Draft" | "Queued" | "Failed";
+
+export type ExtractionMethod = "regex" | "ollama_qwen2.5_3b" | "hybrid" | "manual";
+
+export type ExtractionLanguage = "en" | "ta" | "tanglish" | "mixed";
+
+export type WebsiteInspectionStatus = "completed" | "safety_blocked" | "unavailable" | "timeout";
+
+export type LegalReviewStatus =
+  | "Draft — Requires Authorized Human & Legal Review"
+  | "Under Legal Review"
+  | "Approved for Official Channel";
+
 export type WebsiteFinding = {
+  investigationId?: string;
   url: string;
+  finalUrl?: string;
   domain: string;
   httpStatus: string;
   redirectChain: string;
@@ -163,8 +180,12 @@ export type WebsiteFinding = {
   nameserver: string;
   registrar: string;
   urgencySignals: string[];
+  screenshotSha256?: string;
+  inspectionStatus?: WebsiteInspectionStatus;
+  safetyBlockReason?: string;
   reviewedAt: string;
   findingOrigin: VerificationStatus;
+  recordOrigin?: DataProvenanceOrigin;
 };
 
 export type PaymentFinding = {
@@ -192,6 +213,9 @@ export type RiskAssessment = {
   confidencePct: number;
   category: "Elevated" | "Moderate" | "Low";
   factors: RiskFactor[];
+  triggeredRules?: string[];
+  evidenceReferences?: string[];
+  disclaimerLabel?: string;
   computedAt: string;
   origin: VerificationStatus;
 };
@@ -217,11 +241,17 @@ export type CentralComplaintRecord = {
   websiteFinding: WebsiteFinding | null;
   paymentFindings: PaymentFinding[];
   riskAssessment: RiskAssessment | null;
+  recordOrigin?: DataProvenanceOrigin;
 };
 
 export type CentralIndicatorRecord = {
   id: string;
   value: string;
+  normalizedValue?: string;
+  originalSourceText?: string;
+  sourcePosition?: { start: number; end: number };
+  extractionMethod?: ExtractionMethod;
+  languageDetected?: ExtractionLanguage;
   nodeType: Exclude<FraudGraphNodeType, "Complaint">;
   platformTag?: "Instagram" | "Facebook" | "Telegram" | "WhatsApp";
   sourceComplaintIds: string[];
@@ -234,6 +264,7 @@ export type CentralIndicatorRecord = {
   lastObserved: string;
   note: string;
   evidenceIds: string[];
+  recordOrigin?: DataProvenanceOrigin;
 };
 
 export type CentralEvidenceRecord = {
@@ -244,10 +275,13 @@ export type CentralEvidenceRecord = {
   indicatorIds: string[];
   collectedAt: string;
   sha256: string;
+  storageReference?: string;
   custodyStatus: "Integrity verified" | "Awaiting review" | "Pending hash";
   verificationStatus: VerificationStatus;
   officer: string;
   summary: string;
+  recordOrigin?: DataProvenanceOrigin;
+  hashOrigin?: DataProvenanceOrigin;
 };
 
 export type CentralAuditRecord = {
@@ -268,6 +302,12 @@ export type GeneratedReportRecord = {
   preparedBy: string;
   verificationStatus: VerificationStatus;
   content: string;
+  evidenceReferences?: string[];
+  riskScoreSnapshot?: number | null;
+  legalReviewStatus?: LegalReviewStatus;
+  contentSha256?: string;
+  recordOrigin?: DataProvenanceOrigin;
+  generationStatus?: ReportGenerationStatus;
 };
 
 export type InvestigationDataset = {
@@ -1191,6 +1231,28 @@ export function createInitialInvestigationDataset(): InvestigationDataset {
   };
 }
 
+/**
+ * Clean empty dataset used when FASTAPI_BACKEND mode is active so synthetic demo
+ * records are never mixed into server-backed state.
+ */
+export function createEmptyInvestigationDataset(): InvestigationDataset {
+  return {
+    complaints: [],
+    indicators: [],
+    evidence: [],
+    campaigns: [],
+    behaviouralCampaigns: [],
+    similarityEdges: [],
+    fraudNodes: [],
+    fraudEdges: [],
+    intelligenceNodes: [],
+    intelligenceEdges: [],
+    crossLevelFlows: [],
+    auditLog: [],
+    reports: [],
+  };
+}
+
 export function relationTypeForIndicator(nodeType: Exclude<FraudGraphNodeType, "Complaint">): {
   relationType: FraudGraphEdgeType;
   strength: "strong" | "weak";
@@ -1224,6 +1286,119 @@ export function nextComplaintId(existing: CentralComplaintRecord[]): string {
 
 export function formatRupees(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+export function formatCompactRupees(amount: number): string {
+  if (amount >= 10_000_000) {
+    return `₹${(amount / 10_000_000).toFixed(1)} Cr`;
+  }
+  if (amount >= 100_000) {
+    return `₹${(amount / 100_000).toFixed(1)} L`;
+  }
+  return formatRupees(amount);
+}
+
+export type DistrictSummaryRecord = {
+  district: string;
+  complaints: number;
+  highRiskCases: number;
+  resolvedCases: number;
+  lossNumeric: number;
+  loss: string;
+  sharePct: number;
+  resolutionRatePct: number;
+};
+
+export function summarizeComplaintsByDistrict(
+  complaints: CentralComplaintRecord[],
+): DistrictSummaryRecord[] {
+  const totalComplaints = complaints.length;
+  const grouped = new Map<
+    string,
+    { complaints: number; highRiskCases: number; resolvedCases: number; lossNumeric: number }
+  >();
+
+  for (const item of complaints) {
+    const current = grouped.get(item.district) ?? {
+      complaints: 0,
+      highRiskCases: 0,
+      resolvedCases: 0,
+      lossNumeric: 0,
+    };
+    current.complaints += 1;
+    if (item.priority === "High") {
+      current.highRiskCases += 1;
+    }
+    if (item.status === "Resolved") {
+      current.resolvedCases += 1;
+    }
+    current.lossNumeric += item.lossNumeric;
+    grouped.set(item.district, current);
+  }
+
+  return Array.from(grouped.entries())
+    .map(([district, stats]) => ({
+      district,
+      complaints: stats.complaints,
+      highRiskCases: stats.highRiskCases,
+      resolvedCases: stats.resolvedCases,
+      lossNumeric: stats.lossNumeric,
+      loss: formatCompactRupees(stats.lossNumeric),
+      sharePct: totalComplaints > 0 ? Math.round((stats.complaints / totalComplaints) * 100) : 0,
+      resolutionRatePct:
+        stats.complaints > 0 ? Math.round((stats.resolvedCases / stats.complaints) * 100) : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.complaints - a.complaints ||
+        b.lossNumeric - a.lossNumeric ||
+        a.district.localeCompare(b.district),
+    );
+}
+
+export function summarizeDashboardMetrics(dataset: InvestigationDataset) {
+  const totalComplaints = dataset.complaints.length;
+  const totalLossNumeric = dataset.complaints.reduce((sum, c) => sum + c.lossNumeric, 0);
+  const verifiedCasesCount = dataset.complaints.filter(
+    (c) => c.verificationStatus === "Officer Verified (Demo)",
+  ).length;
+  const highRiskCasesCount = dataset.complaints.filter((c) => c.priority === "High").length;
+  const resolvedCasesCount = dataset.complaints.filter((c) => c.status === "Resolved").length;
+  const newTodayCount = dataset.complaints.filter((c) => c.status === "New").length;
+  const underInvestigationCount = dataset.complaints.filter(
+    (c) => c.status === "Under investigation" || c.status === "Awaiting evidence",
+  ).length;
+  const websiteReviewedCount = dataset.complaints.filter((c) => Boolean(c.websiteFinding)).length;
+  const suspiciousDomains = new Set<string>();
+  for (const complaint of dataset.complaints) {
+    if (complaint.websiteFinding?.domain) {
+      suspiciousDomains.add(complaint.websiteFinding.domain.trim().toLowerCase());
+    }
+  }
+  for (const indicator of dataset.indicators) {
+    if (indicator.nodeType === "Domain/URL" && indicator.value.trim()) {
+      suspiciousDomains.add(indicator.value.trim().toLowerCase());
+    }
+  }
+  const highRiskIndicatorsCount = dataset.indicators.filter((i) => i.risk === "High").length;
+  const districtSummaries = summarizeComplaintsByDistrict(dataset.complaints);
+
+  return {
+    totalComplaints,
+    totalLossNumeric,
+    totalLossFormatted: formatCompactRupees(totalLossNumeric),
+    verifiedCasesCount,
+    highRiskCasesCount,
+    resolvedCasesCount,
+    resolutionRatePct:
+      totalComplaints > 0 ? Math.round((resolvedCasesCount / totalComplaints) * 100) : 0,
+    newTodayCount,
+    underInvestigationCount,
+    websiteReviewedCount,
+    suspiciousWebsitesCount: suspiciousDomains.size,
+    highRiskIndicatorsCount,
+    districtSummaries,
+  };
 }
 
 export function markStepComplete(

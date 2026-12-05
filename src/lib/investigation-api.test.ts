@@ -1,16 +1,24 @@
 import * as XLSX from "xlsx";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createInitialInvestigationDataset,
   normalizeVerificationStatus,
+  summarizeDashboardMetrics,
   SYNTHETIC_DEMO_BANNER,
 } from "@/lib/investigation-model";
 import {
+  API_ENDPOINT_CONTRACTS,
+  DEMO_OFFICER_PROFILES,
   extractIndicatorsFromText,
+  getApiAccessToken,
   getApiRuntimeInfo,
   investigationApi,
+  mapApiErrorToUiState,
   requestFastApiEndpoint,
+  setApiAccessToken,
+  setApiUnauthorizedHandler,
 } from "@/lib/investigation-api";
+import { shouldBlockProtectedRoute } from "@/components/cyber-sentinel/auth-context";
 import {
   parseSpreadsheetBuffer,
   SAMPLE_SYNTHETIC_CSV,
@@ -202,6 +210,52 @@ describe("Centralized investigation data model & separated API layer", () => {
     expect(blockedCall.ok).toBe(false);
     expect(blockedCall.sourceMode).toBe("SYNTHETIC_DEMO");
   });
+
+  it("keeps Dashboard and District Analytics totals aligned from the single centralized dataset", () => {
+    const dataset = createInitialInvestigationDataset();
+    const summary = summarizeDashboardMetrics(dataset);
+
+    expect(summary.totalComplaints).toBe(10);
+    expect(summary.totalLossFormatted).toBe("₹23.3 L");
+    expect(summary.newTodayCount).toBe(2);
+    expect(summary.suspiciousWebsitesCount).toBe(2);
+
+    const districtComplaintSum = summary.districtSummaries.reduce(
+      (acc, d) => acc + d.complaints,
+      0,
+    );
+    const districtLossSum = summary.districtSummaries.reduce((acc, d) => acc + d.lossNumeric, 0);
+    expect(districtComplaintSum).toBe(summary.totalComplaints);
+    expect(districtLossSum).toBe(summary.totalLossNumeric);
+  });
+
+  it("generates a Section 94 BNSS Notice draft with all required statutory and officer fields", async () => {
+    const dataset = createInitialInvestigationDataset();
+    const sample = dataset.complaints[0]!;
+    const notice = await investigationApi.generateInvestigationReport({
+      complaint: sample,
+      reportType: "Section 94 BNSS Notice",
+      indicators: dataset.indicators.filter((i) => i.sourceComplaintIds.includes(sample.id)),
+      evidence: dataset.evidence.filter((e) => e.complaintIds.includes(sample.id)),
+      relatedComplaintIds: ["DEMO-CC-0482", "DEMO-CC-0483"],
+      regionalSummary: "Demo regional check",
+    });
+
+    expect(notice.ok).toBe(true);
+    if (notice.ok) {
+      expect(notice.data.reportType).toBe("Section 94 BNSS Notice");
+      expect(notice.data.content).toContain("SECTION 94 BNSS NOTICE");
+      expect(notice.data.content).toContain(
+        "Section 94 of the Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023",
+      );
+      expect(notice.data.content).toContain(`Complaint Reference: ${sample.id}`);
+      expect(notice.data.content).toContain("Primary Verified URL / Handle:");
+      expect(notice.data.content).toContain("RECIPIENT PLATFORM / INTERMEDIARY");
+      expect(notice.data.content).toContain("Officer Name:");
+      expect(notice.data.content).toContain("Designation:");
+      expect(notice.data.content).toContain(`Date: ${notice.data.createdAt}`);
+    }
+  });
 });
 
 describe("CSV & XLSX synthetic complaint import parser, mapping, validation & duplicate detection", () => {
@@ -326,5 +380,219 @@ describe("Local demonstration persistence layer (localStorage)", () => {
 
     expect(clearPersistedInvestigationState(storage)).toBe(true);
     expect(loadPersistedInvestigationState(storage)).toBeNull();
+  });
+});
+
+describe("Frontend backend readiness: contracts, auth gate, error handling & provenance", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    setApiAccessToken(null);
+    setApiUnauthorizedHandler(null);
+  });
+
+  it("exposes all four required demonstration officer profiles and full endpoint contracts", () => {
+    const names = DEMO_OFFICER_PROFILES.map((p) => p.name);
+    expect(names).toEqual([
+      "SI. Karthik R",
+      "Inspector Divya S",
+      "Inspector Arjun M",
+      "SI. Priya N",
+    ]);
+
+    const paths = API_ENDPOINT_CONTRACTS.map((c) => `${c.method} ${c.path}`);
+    expect(paths).toContain("GET /api/v1/health");
+    expect(paths).toContain("POST /api/v1/auth/login");
+    expect(paths).toContain("POST /api/v1/evidence");
+    expect(paths).toContain("PATCH /api/v1/evidence/{id}/verification");
+    expect(paths).toContain("POST /api/v1/reports/generate");
+    expect(API_ENDPOINT_CONTRACTS.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("blocks unauthenticated users on protected investigation screens and allows public auth routes", () => {
+    expect(
+      shouldBlockProtectedRoute({
+        runtimeMode: "FASTAPI_BACKEND",
+        isAuthenticated: false,
+        screenId: "dashboard",
+      }),
+    ).toBe(true);
+    expect(
+      shouldBlockProtectedRoute({
+        runtimeMode: "FASTAPI_BACKEND",
+        isAuthenticated: false,
+        screenId: "evidence-management",
+      }),
+    ).toBe(true);
+    expect(
+      shouldBlockProtectedRoute({
+        runtimeMode: "FASTAPI_BACKEND",
+        isAuthenticated: true,
+        screenId: "evidence-management",
+      }),
+    ).toBe(false);
+    expect(
+      shouldBlockProtectedRoute({
+        runtimeMode: "FASTAPI_BACKEND",
+        isAuthenticated: false,
+        screenId: "login",
+      }),
+    ).toBe(false);
+    expect(
+      shouldBlockProtectedRoute({
+        runtimeMode: "SYNTHETIC_DEMO",
+        isAuthenticated: false,
+        screenId: "reports",
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects non-HTTP protocols in VITE_API_BASE_URL and maps all error kinds to UI states", () => {
+    const badProtocol = getApiRuntimeInfo("javascript:alert(1)");
+    expect(badProtocol.mode).toBe("SYNTHETIC_DEMO");
+    expect(badProtocol.isLiveBackend).toBe(false);
+
+    expect(mapApiErrorToUiState("unauthorized")).toBe("unauthorized");
+    expect(mapApiErrorToUiState("timeout")).toBe("timeout");
+    expect(mapApiErrorToUiState("server_unavailable")).toBe("server_unavailable");
+    expect(mapApiErrorToUiState("validation")).toBe("error");
+  });
+
+  it("handles HTTP 401, 503, and timeout in FastAPI mode without silently falling back to mock data", async () => {
+    const onUnauthorized = vi.fn();
+    setApiUnauthorizedHandler(onUnauthorized);
+    setApiAccessToken("ephemeral-test-token");
+
+    // 401 Unauthorized clears in-memory token and invokes handler
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "Token expired" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const res401 = await requestFastApiEndpoint(
+      "/api/v1/evidence",
+      { method: "GET" },
+      "https://api.cyber-sentinel.local",
+    );
+    expect(res401.ok).toBe(false);
+    if (!res401.ok) {
+      expect(res401.errorKind).toBe("unauthorized");
+      expect(res401.httpStatus).toBe(401);
+      expect(res401.error).toContain("Token expired");
+    }
+    expect(getApiAccessToken()).toBeNull();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    // 503 Server Unavailable returns typed error without mock substitution
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "Database pool warming" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const res503 = await requestFastApiEndpoint(
+      "/api/v1/reports",
+      { method: "POST" },
+      "https://api.cyber-sentinel.local",
+    );
+    expect(res503.ok).toBe(false);
+    if (!res503.ok) {
+      expect(res503.errorKind).toBe("server_unavailable");
+      expect(res503.retryable).toBe(true);
+    }
+
+    // AbortError maps cleanly to timeout
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(abortErr));
+    const resTimeout = await requestFastApiEndpoint(
+      "/api/v1/health",
+      { method: "GET" },
+      "https://api.cyber-sentinel.local",
+    );
+    expect(resTimeout.ok).toBe(false);
+    if (!resTimeout.ok) {
+      expect(resTimeout.errorKind).toBe("timeout");
+      expect(resTimeout.retryable).toBe(true);
+    }
+  });
+
+  it("tags synthetic evidence & reports with SYNTHETIC_DEMO provenance while supporting SERVER_GENERATED fields", async () => {
+    const evRes = await investigationApi.registerEvidence({
+      complaintId: "DEMO-CC-0481",
+      type: "Bank statement annexure",
+      title: "Synthetic Bank Extract",
+      summary: "Demo custody test",
+      officerName: "Inspector Divya S",
+    });
+    expect(evRes.ok).toBe(true);
+    if (evRes.ok) {
+      expect(evRes.data.recordOrigin).toBe("SYNTHETIC_DEMO");
+      expect(evRes.data.hashOrigin).toBe("SYNTHETIC_DEMO");
+      expect(evRes.data.sha256.length).toBeGreaterThanOrEqual(12);
+      expect(evRes.data.officer).toBe("Inspector Divya S");
+    }
+
+    // Verify FastAPI mode preserves server-generated Evidence ID and SHA-256 hash provenance
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            id: "EVD-SRV-9001",
+            type: "Bank statement annexure",
+            title: "Server Hashed Bank Extract",
+            complaintIds: ["DEMO-CC-0481"],
+            indicatorIds: [],
+            collectedAt: "2026-12-04 10:00",
+            sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            custodyStatus: "Integrity verified",
+            verificationStatus: "Officer Verified (Demo)",
+            officer: "Inspector Divya S",
+            summary: "Server stored artifact",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    const srvEvRes = await investigationApi.registerEvidence(
+      {
+        complaintId: "DEMO-CC-0481",
+        type: "Bank statement annexure",
+        title: "Server Hashed Bank Extract",
+        summary: "Server stored artifact",
+        officerName: "Inspector Divya S",
+      },
+      "https://api.cyber-sentinel.local",
+    );
+    expect(srvEvRes.ok).toBe(true);
+    if (srvEvRes.ok) {
+      expect(srvEvRes.data.id).toBe("EVD-SRV-9001");
+      expect(srvEvRes.data.recordOrigin).toBe("SERVER_GENERATED");
+      expect(srvEvRes.data.hashOrigin).toBe("SERVER_GENERATED");
+      expect(srvEvRes.data.sha256).toHaveLength(64);
+    }
+
+    const dataset = createInitialInvestigationDataset();
+    const repRes = await investigationApi.generateInvestigationReport({
+      complaint: dataset.complaints[0]!,
+      reportType: "Section 94 BNSS Notice",
+      indicators: [],
+      evidence: [],
+      relatedComplaintIds: [],
+      regionalSummary: "Demo check",
+    });
+    expect(repRes.ok).toBe(true);
+    if (repRes.ok) {
+      expect(repRes.data.recordOrigin).toBe("SYNTHETIC_DEMO");
+      expect(repRes.data.generationStatus).toBe("Draft");
+    }
   });
 });

@@ -16,8 +16,6 @@ import {
   Clock3,
   CreditCard,
   Download,
-  Eye,
-  EyeOff,
   FileCheck2,
   FileDown,
   FileSearch,
@@ -57,7 +55,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -91,8 +88,9 @@ import { DashboardScreen } from "@/components/cyber-sentinel/dashboard";
 import { InteractiveNetwork } from "@/components/cyber-sentinel/interactive-network";
 import { BehaviouralSimilarityGraph } from "@/components/cyber-sentinel/behavioural-similarity-graph";
 import { IntelligenceNetworkGraph } from "@/components/cyber-sentinel/intelligence-network-graph";
+import { OfficerLoginScreen } from "@/components/cyber-sentinel/officer-login-screen";
 import { useInvestigation } from "@/components/cyber-sentinel/investigation-context";
-import { SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
+import { summarizeDashboardMetrics, SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
 import {
   UnifiedAuditLogsScreen,
   UnifiedComplaintDetailsScreen,
@@ -109,7 +107,6 @@ import {
 } from "@/components/cyber-sentinel/workflow-screens";
 import {
   demoNotice,
-  districtStats,
   getScreenDefinition,
   monitoringRecords,
   officers,
@@ -798,8 +795,30 @@ function AuditLogs() {
 
 function DistrictAnalytics() {
   const screen = getScreenDefinition("district-analytics");
+  const { dataset } = useInvestigation();
   const [selectedDistrict, setSelectedDistrict] = useState("All districts");
+  const summary = useMemo(() => summarizeDashboardMetrics(dataset), [dataset]);
   if (!screen) return null;
+
+  const activeDistrict =
+    selectedDistrict === "All districts"
+      ? null
+      : (summary.districtSummaries.find((item) => item.district === selectedDistrict) ?? null);
+
+  const visibleComplaintsCount = activeDistrict
+    ? activeDistrict.complaints
+    : summary.totalComplaints;
+  const visibleHighRiskCount = activeDistrict
+    ? activeDistrict.highRiskCases
+    : summary.highRiskCasesCount;
+  const visibleLossLabel = activeDistrict ? activeDistrict.loss : summary.totalLossFormatted;
+  const visibleResolutionRate = activeDistrict
+    ? activeDistrict.resolutionRatePct
+    : summary.resolutionRatePct;
+  const visibleResolvedCount = activeDistrict
+    ? activeDistrict.resolvedCases
+    : summary.resolvedCasesCount;
+
   return (
     <div className="space-y-5">
       <PageHeading
@@ -811,10 +830,13 @@ function DistrictAnalytics() {
               const payload = {
                 banner: SYNTHETIC_DEMO_BANNER,
                 selectedDistrict,
-                districts:
-                  selectedDistrict === "All districts"
-                    ? districtStats
-                    : districtStats.filter((d) => d.district === selectedDistrict),
+                totals: {
+                  complaints: visibleComplaintsCount,
+                  highRiskCases: visibleHighRiskCount,
+                  reportedLoss: visibleLossLabel,
+                  resolutionRatePct: visibleResolutionRate,
+                },
+                districts: activeDistrict ? [activeDistrict] : summary.districtSummaries,
                 exportedAt: new Date().toISOString(),
               };
               const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -844,7 +866,7 @@ function DistrictAnalytics() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="All districts">All districts</SelectItem>
-            {districtStats.map((item) => (
+            {summary.districtSummaries.map((item) => (
               <SelectItem key={item.district} value={item.district}>
                 {item.district}
               </SelectItem>
@@ -855,32 +877,26 @@ function DistrictAnalytics() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="Complaints"
-          value={
-            selectedDistrict === "All districts"
-              ? "4,832"
-              : String(
-                  districtStats.find((item) => item.district === selectedDistrict)?.complaints ?? 0,
-                )
-          }
-          note="Current reporting period"
+          value={String(visibleComplaintsCount)}
+          note="Synced with active demo cases"
           icon={FileText}
         />
         <StatTile
           label="High-risk cases"
-          value="728"
-          note="Officer review advised"
+          value={String(visibleHighRiskCount)}
+          note="High-priority officer review"
           icon={ShieldAlert}
         />
         <StatTile
           label="Reported loss"
-          value="₹18.6 Cr"
-          note="Fictional, aggregated sample"
+          value={visibleLossLabel}
+          note="Fictional demo dataset total"
           icon={Activity}
         />
         <StatTile
           label="Resolution rate"
-          value="68%"
-          note="Across demo records"
+          value={`${visibleResolutionRate}%`}
+          note={`${visibleResolvedCount} of ${visibleComplaintsCount} resolved`}
           icon={CheckCircle2}
         />
       </div>
@@ -889,13 +905,16 @@ function DistrictAnalytics() {
           <CardHeader>
             <CardTitle className="text-sm">Complaint volume by district</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Top reporting districts · fictional data
+              Active reporting districts · unified synthetic demo dataset
             </p>
           </CardHeader>
           <CardContent>
             <div className="h-[320px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={districtStats} margin={{ top: 8, right: 12, left: -20, bottom: 4 }}>
+                <BarChart
+                  data={summary.districtSummaries}
+                  margin={{ top: 8, right: 12, left: -20, bottom: 4 }}
+                >
                   <CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="3 3" />
                   <XAxis
                     dataKey="district"
@@ -904,6 +923,7 @@ function DistrictAnalytics() {
                     tickLine={false}
                   />
                   <YAxis
+                    allowDecimals={false}
                     tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
                     axisLine={false}
                     tickLine={false}
@@ -930,7 +950,7 @@ function DistrictAnalytics() {
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
-            {districtStats.map((item) => (
+            {summary.districtSummaries.map((item) => (
               <button
                 key={item.district}
                 type="button"
@@ -940,18 +960,18 @@ function DistrictAnalytics() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{item.district}</span>
                   <span className="text-xs text-muted-foreground">
-                    {item.complaints} cases · {item.loss}
+                    {item.complaints} {item.complaints === 1 ? "case" : "cases"} · {item.loss}
                   </span>
                 </span>
-                <span className="text-xs font-medium text-success">{item.change}</span>
+                <span className="text-xs font-medium text-primary">{item.sharePct}% share</span>
               </button>
             ))}
           </CardContent>
         </Card>
       </div>
       <NoteBanner>
-        District comparisons use fictional aggregated records and should not be interpreted as live
-        crime statistics.
+        District comparisons use the same centralized synthetic demo dataset shown on the Dashboard
+        and should not be interpreted as live crime statistics.
       </NoteBanner>
     </div>
   );
@@ -1599,115 +1619,6 @@ function AuthBrand() {
   );
 }
 
-function LoginScreen() {
-  const navigate = useNavigate();
-  const [visible, setVisible] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (typeof window !== "undefined")
-      window.sessionStorage.setItem("cyber-sentinel-demo-auth", "true");
-    toast.success(
-      remember ? "Demo sign-in remembered for this browser session." : "Demo sign-in successful.",
-    );
-    void navigate({ to: "/" });
-  };
-  return (
-    <div className="mx-auto min-h-screen max-w-5xl bg-muted/30 px-4 py-8 sm:px-8">
-      <AuthBrand />
-      <div className="grid gap-6 bg-background p-5 shadow-sm sm:grid-cols-[1.1fr_0.9fr] sm:p-8">
-        <div className="flex flex-col justify-center">
-          <Badge variant="outline" className="w-fit border-info/30 bg-info/10 text-info">
-            OFFICER PORTAL
-          </Badge>
-          <h1 className="mt-4 text-3xl font-bold">Cyber Sentinel AI</h1>
-          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-            A unified workspace for cybercrime complaint review, evidence tracking, and
-            investigative intelligence.
-          </p>
-          <div className="mt-6 grid gap-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-primary" /> Secure case review workspace
-            </div>
-            <div className="flex items-center gap-2">
-              <Activity className="size-4 text-primary" /> Investigation activity overview
-            </div>
-            <div className="flex items-center gap-2">
-              <FileCheck2 className="size-4 text-primary" /> Evidence-led workflows
-            </div>
-          </div>
-        </div>
-        <div className="rounded-md border p-5 sm:p-6">
-          <h2 className="text-xl font-bold">Officer Login</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Sign in to the demonstration portal.</p>
-          <form onSubmit={submit} className="mt-5 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="login-user">Email or officer ID</Label>
-              <Input
-                id="login-user"
-                required
-                autoComplete="username"
-                placeholder="officer@example.invalid"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="login-password"
-                  required
-                  minLength={6}
-                  type={visible ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-0 top-0"
-                  onClick={() => setVisible((value) => !value)}
-                  aria-label={visible ? "Hide password" : "Show password"}
-                >
-                  {visible ? <EyeOff /> : <Eye />}
-                </Button>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="flex items-center gap-2">
-                <Checkbox
-                  checked={remember}
-                  onCheckedChange={(checked) => setRemember(checked === true)}
-                />
-                Remember me
-              </label>
-              <Link
-                to="/$screen"
-                params={{ screen: "forgot-password" }}
-                className="font-medium text-primary hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <Button type="submit" className="w-full">
-              Sign in
-            </Button>
-          </form>
-          <div className="mt-4 rounded-sm border border-warning/30 bg-warning/10 p-3 text-[11px] leading-5 text-muted-foreground">
-            <span className="font-semibold text-warning">Simulated authentication.</span> This
-            frontend demo does not verify credentials or connect to a sign-in service.
-          </div>
-        </div>
-      </div>
-      <div className="mx-auto mt-4 flex max-w-3xl items-center justify-between text-[10px] text-muted-foreground">
-        <span>Tamil Nadu Police · Cyber Crime Wing</span>
-        <span>Demo environment · Fictional data only</span>
-      </div>
-    </div>
-  );
-}
-
 function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const screen = getScreenDefinition("forgot-password");
@@ -1964,7 +1875,7 @@ export function ScreenPage({ screenId }: { screenId: string }) {
     case "help":
       return <HelpGuide />;
     case "login":
-      return <LoginScreen />;
+      return <OfficerLoginScreen />;
     case "forgot-password":
       return <ForgotPasswordScreen />;
     case "reset-password":

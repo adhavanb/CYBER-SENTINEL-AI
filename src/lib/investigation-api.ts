@@ -26,28 +26,327 @@ import type { FraudGraphNodeType } from "@/lib/graph-intelligence-data";
 
 export function getConfiguredApiBaseUrl(): string {
   const raw = (import.meta as { env?: Record<string, unknown> }).env?.["VITE_API_BASE_URL"];
-  return typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : "";
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return trimmed;
+  } catch {
+    return "";
+  }
+}
+
+export function getConfiguredApiTimeoutMs(): number {
+  const raw = (import.meta as { env?: Record<string, unknown> }).env?.["VITE_API_TIMEOUT_MS"];
+  const parsed = typeof raw === "string" ? Number.parseInt(raw, 10) : Number.NaN;
+  return Number.isFinite(parsed) && parsed >= 1000 && parsed <= 120000 ? parsed : 15000;
 }
 
 export const API_BASE_URL = getConfiguredApiBaseUrl();
 
 export type ApiSourceMode = "SYNTHETIC_DEMO" | "FASTAPI_BACKEND";
 
+export type ApiErrorKind =
+  | "timeout"
+  | "unauthorized"
+  | "server_unavailable"
+  | "validation"
+  | "not_found"
+  | "rate_limited"
+  | "invalid_response"
+  | "network"
+  | "unconfigured"
+  | "unknown";
+
+export type ApiUiState =
+  | "idle"
+  | "loading"
+  | "success"
+  | "empty"
+  | "error"
+  | "retry"
+  | "timeout"
+  | "unauthorized"
+  | "server_unavailable";
+
+export type BackendConnectionStatus =
+  "Backend Connected" | "Backend Disconnected" | "Connecting" | "Authentication Required";
+
+export type OfficerProfile = {
+  id: string;
+  name: string;
+  badgeNumber: string;
+  designation: string;
+  role:
+    | "Investigating Officer"
+    | "Supervisory Inspector"
+    | "Senior Investigator"
+    | "Intelligence Officer";
+  unit: string;
+  district: string;
+  email: string;
+  sourceMode: ApiSourceMode;
+};
+
+export const DEMO_OFFICER_PROFILES: readonly OfficerProfile[] = [
+  {
+    id: "off-karthik-r",
+    name: "SI. Karthik R",
+    badgeNumber: "TN-CCW-1042",
+    designation: "Sub-Inspector of Police",
+    role: "Investigating Officer",
+    unit: "Erode Cyber Crime PS",
+    district: "Erode",
+    email: "karthik.r@tnpolice-demo.invalid",
+    sourceMode: "SYNTHETIC_DEMO",
+  },
+  {
+    id: "off-divya-s",
+    name: "Inspector Divya S",
+    badgeNumber: "TN-CCW-0814",
+    designation: "Inspector of Police",
+    role: "Supervisory Inspector",
+    unit: "Chennai Cyber Crime Wing",
+    district: "Chennai",
+    email: "divya.s@tnpolice-demo.invalid",
+    sourceMode: "SYNTHETIC_DEMO",
+  },
+  {
+    id: "off-arjun-m",
+    name: "Inspector Arjun M",
+    badgeNumber: "TN-CCW-0921",
+    designation: "Inspector of Police",
+    role: "Senior Investigator",
+    unit: "Coimbatore District Unit",
+    district: "Coimbatore",
+    email: "arjun.m@tnpolice-demo.invalid",
+    sourceMode: "SYNTHETIC_DEMO",
+  },
+  {
+    id: "off-priya-n",
+    name: "SI. Priya N",
+    badgeNumber: "TN-CCW-1108",
+    designation: "Sub-Inspector of Police",
+    role: "Intelligence Officer",
+    unit: "State HQ Intelligence Cell",
+    district: "Chennai",
+    email: "priya.n@tnpolice-demo.invalid",
+    sourceMode: "SYNTHETIC_DEMO",
+  },
+] as const;
+
+export type ApiEndpointContract = {
+  domain: string;
+  method: "GET" | "POST" | "PATCH" | "DELETE";
+  path: string;
+  authRequired: boolean;
+  summary: string;
+};
+
+export const API_ENDPOINT_CONTRACTS: readonly ApiEndpointContract[] = [
+  {
+    domain: "Health",
+    method: "GET",
+    path: "/api/v1/health",
+    authRequired: false,
+    summary: "Verify FastAPI service and PostgreSQL readiness",
+  },
+  {
+    domain: "Auth",
+    method: "POST",
+    path: "/api/v1/auth/login",
+    authRequired: false,
+    summary: "Authenticate officer and return Bearer token + officer profile",
+  },
+  {
+    domain: "Auth",
+    method: "GET",
+    path: "/api/v1/auth/me",
+    authRequired: true,
+    summary: "Validate active Bearer token and return officer profile",
+  },
+  {
+    domain: "Auth",
+    method: "POST",
+    path: "/api/v1/auth/logout",
+    authRequired: true,
+    summary: "Revoke current officer session",
+  },
+  {
+    domain: "Complaints",
+    method: "GET",
+    path: "/api/v1/complaints",
+    authRequired: true,
+    summary: "List complaints with district/status/search filters",
+  },
+  {
+    domain: "Complaints",
+    method: "POST",
+    path: "/api/v1/complaints/validate",
+    authRequired: true,
+    summary: "Validate complaint intake draft and preview extracted indicators",
+  },
+  {
+    domain: "Complaints",
+    method: "POST",
+    path: "/api/v1/complaints",
+    authRequired: true,
+    summary: "Create complaint with unique ID",
+  },
+  {
+    domain: "Complaints",
+    method: "POST",
+    path: "/api/v1/complaints/bulk-import",
+    authRequired: true,
+    summary: "Validate and bulk-import CSV/XLSX rows with deduplication",
+  },
+  {
+    domain: "Complaints",
+    method: "PATCH",
+    path: "/api/v1/complaints/{id}/verification",
+    authRequired: true,
+    summary: "Record officer verification decision on a complaint",
+  },
+  {
+    domain: "Correlation",
+    method: "POST",
+    path: "/api/v1/complaints/{id}/correlate",
+    authRequired: true,
+    summary: "Correlate extracted indicators against campaigns and regional tiers",
+  },
+  {
+    domain: "Website",
+    method: "POST",
+    path: "/api/v1/complaints/{id}/website-analysis",
+    authRequired: true,
+    summary: "Run server-side offline/sandbox website analysis",
+  },
+  {
+    domain: "Payment",
+    method: "POST",
+    path: "/api/v1/complaints/{id}/payment-analysis",
+    authRequired: true,
+    summary: "Analyze payment references and cross-case reuse",
+  },
+  {
+    domain: "Risk",
+    method: "POST",
+    path: "/api/v1/complaints/{id}/risk-score",
+    authRequired: true,
+    summary: "Compute evidence-backed provisional risk score",
+  },
+  {
+    domain: "Graphs",
+    method: "GET",
+    path: "/api/v1/graphs/fraud-network",
+    authRequired: true,
+    summary: "Fetch Fraud Network Graph nodes and typed edges",
+  },
+  {
+    domain: "Graphs",
+    method: "GET",
+    path: "/api/v1/graphs/behavioural-similarity",
+    authRequired: true,
+    summary: "Fetch Campaign-to-Campaign Behavioural Similarity Graph",
+  },
+  {
+    domain: "Graphs",
+    method: "GET",
+    path: "/api/v1/graphs/intelligence-network",
+    authRequired: true,
+    summary: "Fetch 5-tier Intelligence Network Graph and PSI flows",
+  },
+  {
+    domain: "Evidence",
+    method: "GET",
+    path: "/api/v1/evidence",
+    authRequired: true,
+    summary: "List evidence artifacts with server-computed SHA-256 hashes",
+  },
+  {
+    domain: "Evidence",
+    method: "POST",
+    path: "/api/v1/evidence",
+    authRequired: true,
+    summary: "Register evidence artifact and return server SHA-256 + Evidence ID",
+  },
+  {
+    domain: "Evidence",
+    method: "PATCH",
+    path: "/api/v1/evidence/{id}/verification",
+    authRequired: true,
+    summary: "Update evidence custody and officer verification status",
+  },
+  {
+    domain: "Reports",
+    method: "GET",
+    path: "/api/v1/reports",
+    authRequired: true,
+    summary: "List generated investigation reports and statutory notices",
+  },
+  {
+    domain: "Reports",
+    method: "POST",
+    path: "/api/v1/reports/generate",
+    authRequired: true,
+    summary: "Generate server-side report or Section 94 BNSS draft notice",
+  },
+  {
+    domain: "Audit",
+    method: "GET",
+    path: "/api/v1/audit-logs",
+    authRequired: true,
+    summary: "Retrieve immutable officer and system audit trail",
+  },
+] as const;
+
 export type ApiRuntimeInfo = {
   mode: ApiSourceMode;
   apiBaseUrl: string;
   label: string;
   isLiveBackend: boolean;
+  timeoutMs: number;
 };
 
+let inMemoryAuthToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Keeps any FastAPI Bearer token strictly in memory (never in localStorage/sessionStorage). */
+export function setApiAccessToken(token: string | null): void {
+  inMemoryAuthToken = token && token.trim().length > 0 ? token.trim() : null;
+}
+
+export function getApiAccessToken(): string | null {
+  return inMemoryAuthToken;
+}
+
+export function setApiUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export function getApiRuntimeInfo(overrideBaseUrl?: string): ApiRuntimeInfo {
-  const baseUrl = (overrideBaseUrl ?? getConfiguredApiBaseUrl()).trim().replace(/\/+$/, "");
-  if (baseUrl.length > 0) {
+  const candidate = (overrideBaseUrl ?? getConfiguredApiBaseUrl()).trim().replace(/\/+$/, "");
+  let validBaseUrl = "";
+  if (candidate.length > 0) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        validBaseUrl = candidate;
+      }
+    } catch {
+      validBaseUrl = "";
+    }
+  }
+  const timeoutMs = getConfiguredApiTimeoutMs();
+  if (validBaseUrl.length > 0) {
     return {
       mode: "FASTAPI_BACKEND",
-      apiBaseUrl: baseUrl,
-      label: `FastAPI Backend Configured (${baseUrl})`,
+      apiBaseUrl: validBaseUrl,
+      label: `FastAPI Backend Configured (${validBaseUrl})`,
       isLiveBackend: true,
+      timeoutMs,
     };
   }
   return {
@@ -55,59 +354,33 @@ export function getApiRuntimeInfo(overrideBaseUrl?: string): ApiRuntimeInfo {
     apiBaseUrl: "",
     label: "Synthetic Demo Mode (Local Frontend Simulation · No Live Backend)",
     isLiveBackend: false,
+    timeoutMs,
   };
 }
 
-export async function requestFastApiEndpoint<T>(
-  path: string,
-  init: RequestInit,
-  overrideBaseUrl?: string,
-): Promise<ApiResponse<T>> {
-  const runtime = getApiRuntimeInfo(overrideBaseUrl);
-  if (!runtime.isLiveBackend) {
-    return {
-      ok: false,
-      error:
-        "VITE_API_BASE_URL is not configured; application is operating in Synthetic Demo Mode.",
-      sourceMode: "SYNTHETIC_DEMO",
-      latencyMs: 0,
-    };
-  }
-
-  const startedAt = Date.now();
-  try {
-    const response = await fetch(`${runtime.apiBaseUrl}${path}`, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(init.headers ?? {}),
-      },
-    });
-    const latencyMs = Date.now() - startedAt;
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: `FastAPI endpoint ${path} returned HTTP ${response.status}.`,
-        sourceMode: "FASTAPI_BACKEND",
-        latencyMs,
-      };
-    }
-    const data = (await response.json()) as T;
-    return {
-      ok: true,
-      data,
-      sourceMode: "FASTAPI_BACKEND",
-      latencyMs,
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error: `Unable to reach configured FastAPI backend (${runtime.apiBaseUrl}${path}): ${error instanceof Error ? error.message : "network error"}.`,
-      sourceMode: "FASTAPI_BACKEND",
-      latencyMs: Date.now() - startedAt,
-    };
+export function mapApiErrorToUiState(errorKind?: ApiErrorKind): ApiUiState {
+  switch (errorKind) {
+    case "timeout":
+      return "timeout";
+    case "unauthorized":
+      return "unauthorized";
+    case "server_unavailable":
+    case "network":
+      return "server_unavailable";
+    default:
+      return "error";
   }
 }
+
+export type ApiFailure = {
+  ok: false;
+  error: string;
+  errorKind: ApiErrorKind;
+  httpStatus?: number;
+  retryable: boolean;
+  sourceMode: ApiSourceMode;
+  latencyMs: number;
+};
 
 export type ApiResponse<T> =
   | {
@@ -116,12 +389,241 @@ export type ApiResponse<T> =
       sourceMode: ApiSourceMode;
       latencyMs: number;
     }
-  | {
-      ok: false;
-      error: string;
-      sourceMode: ApiSourceMode;
-      latencyMs: number;
+  | ApiFailure;
+
+export type BackendHealthResult = {
+  status: "ok";
+  service: string;
+  version?: string;
+  database?: string;
+  authRequired?: boolean;
+};
+
+export type AuthLoginResult = {
+  accessToken: string | null;
+  tokenType: "bearer" | "demo";
+  officer: OfficerProfile;
+};
+
+export type RegisterEvidencePayload = {
+  complaintId: string;
+  indicatorId?: string;
+  type: string;
+  title: string;
+  summary: string;
+  officerName?: string;
+};
+
+async function extractFastApiErrorDetail(response: Response): Promise<string | null> {
+  try {
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) return null;
+    const payload = (await response.json()) as {
+      detail?: unknown;
+      message?: unknown;
+      error?: unknown;
     };
+    if (typeof payload.detail === "string" && payload.detail.trim()) return payload.detail.trim();
+    if (typeof payload.message === "string" && payload.message.trim())
+      return payload.message.trim();
+    if (typeof payload.error === "string" && payload.error.trim()) return payload.error.trim();
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestFastApiEndpoint<T>(
+  path: string,
+  init: RequestInit = {},
+  overrideBaseUrl?: string,
+  timeoutMsOverride?: number,
+): Promise<ApiResponse<T>> {
+  const runtime = getApiRuntimeInfo(overrideBaseUrl);
+  if (!runtime.isLiveBackend) {
+    return {
+      ok: false,
+      error:
+        "VITE_API_BASE_URL is not configured; application is operating in Synthetic Demo Mode.",
+      errorKind: "unconfigured",
+      retryable: false,
+      sourceMode: "SYNTHETIC_DEMO",
+      latencyMs: 0,
+    };
+  }
+
+  const startedAt = Date.now();
+  const timeoutMs = timeoutMsOverride ?? runtime.timeoutMs;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+
+  const authHeaders: Record<string, string> = inMemoryAuthToken
+    ? { Authorization: `Bearer ${inMemoryAuthToken}` }
+    : {};
+
+  try {
+    const response = await fetch(`${runtime.apiBaseUrl}${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+        ...(init.headers ?? {}),
+      },
+    });
+    const latencyMs = Date.now() - startedAt;
+
+    if (!response.ok) {
+      const detail = await extractFastApiErrorDetail(response);
+      if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
+          inMemoryAuthToken = null;
+          unauthorizedHandler?.();
+        }
+        return {
+          ok: false,
+          error:
+            detail ??
+            `Authentication required to access ${path} (HTTP ${response.status}). Please sign in.`,
+          errorKind: "unauthorized",
+          httpStatus: response.status,
+          retryable: false,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs,
+        };
+      }
+      if (response.status === 408 || response.status === 504) {
+        return {
+          ok: false,
+          error: detail ?? `Request to ${path} timed out (HTTP ${response.status}). Retry shortly.`,
+          errorKind: "timeout",
+          httpStatus: response.status,
+          retryable: true,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs,
+        };
+      }
+      if (response.status >= 500) {
+        return {
+          ok: false,
+          error:
+            detail ??
+            `FastAPI backend temporarily unavailable at ${path} (HTTP ${response.status}).`,
+          errorKind: "server_unavailable",
+          httpStatus: response.status,
+          retryable: true,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs,
+        };
+      }
+      if (response.status === 404) {
+        return {
+          ok: false,
+          error: detail ?? `Resource not found at ${path} (HTTP 404).`,
+          errorKind: "not_found",
+          httpStatus: response.status,
+          retryable: false,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs,
+        };
+      }
+      if (response.status === 429) {
+        const retryAfter = response.headers.get("retry-after");
+        return {
+          ok: false,
+          error:
+            detail ??
+            `Rate limit exceeded for ${path} (HTTP 429).${retryAfter ? ` Retry after ${retryAfter}s.` : " Please retry shortly."}`,
+          errorKind: "rate_limited",
+          httpStatus: response.status,
+          retryable: true,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs,
+        };
+      }
+      return {
+        ok: false,
+        error: detail ?? `FastAPI endpoint ${path} rejected request (HTTP ${response.status}).`,
+        errorKind: response.status === 400 || response.status === 422 ? "validation" : "unknown",
+        httpStatus: response.status,
+        retryable: false,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs,
+      };
+    }
+
+    const rawText = await response.text();
+    if (!rawText.trim()) {
+      return {
+        ok: false,
+        error: `FastAPI endpoint ${path} returned an empty response body (HTTP ${response.status}).`,
+        errorKind: "invalid_response",
+        httpStatus: response.status,
+        retryable: true,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs,
+      };
+    }
+
+    let data: T;
+    try {
+      data = JSON.parse(rawText) as T;
+    } catch {
+      return {
+        ok: false,
+        error: `FastAPI endpoint ${path} returned malformed JSON (HTTP ${response.status}).`,
+        errorKind: "invalid_response",
+        httpStatus: response.status,
+        retryable: false,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs,
+      };
+    }
+
+    if (data === null || typeof data !== "object") {
+      return {
+        ok: false,
+        error: `FastAPI endpoint ${path} returned an unexpected non-object payload.`,
+        errorKind: "invalid_response",
+        httpStatus: response.status,
+        retryable: false,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs,
+      };
+    }
+
+    return {
+      ok: true,
+      data,
+      sourceMode: "FASTAPI_BACKEND",
+      latencyMs,
+    };
+  } catch (error) {
+    const latencyMs = Date.now() - startedAt;
+    const isAbort =
+      (error instanceof Error && error.name === "AbortError") || controller.signal.aborted;
+    if (isAbort) {
+      return {
+        ok: false,
+        error: `FastAPI request timed out after ${timeoutMs}ms (${path}). Check server responsiveness and retry.`,
+        errorKind: "timeout",
+        retryable: true,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs,
+      };
+    }
+    return {
+      ok: false,
+      error: `FastAPI server unavailable (${runtime.apiBaseUrl}${path}): ${error instanceof Error ? error.message : "network error"}.`,
+      errorKind: "server_unavailable",
+      retryable: true,
+      sourceMode: "FASTAPI_BACKEND",
+      latencyMs,
+    };
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
 
 export type GraphRelationshipSummary = {
   fraudNetworkSummary: string;
@@ -223,15 +725,187 @@ export function extractIndicatorsFromText(
   return found;
 }
 
+function makeDemoEvidenceHash(seed: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x1000193;
+  for (let i = 0; i < seed.length; i += 1) {
+    h1 ^= seed.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= seed.charCodeAt(i) + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const partA = (h1 >>> 0).toString(16).padStart(8, "0");
+  const partB = (h2 >>> 0).toString(16).padStart(8, "0");
+  return `${partA}…${partB.slice(0, 6)}`;
+}
+
 export const investigationApi = {
+  /** Health check against configured FastAPI backend; never silently fakes connected state. */
+  async checkBackendHealth(overrideBaseUrl?: string): Promise<ApiResponse<BackendHealthResult>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (!runtime.isLiveBackend) {
+      return {
+        ok: false,
+        error:
+          "No FastAPI server URL configured (VITE_API_BASE_URL is empty). Running in Synthetic Demo Mode.",
+        errorKind: "unconfigured",
+        retryable: true,
+        sourceMode: "SYNTHETIC_DEMO",
+        latencyMs: 0,
+      };
+    }
+    return requestFastApiEndpoint<BackendHealthResult>(
+      "/api/v1/health",
+      { method: "GET" },
+      overrideBaseUrl,
+      5000,
+    );
+  },
+
+  /** Authenticate officer: real FastAPI POST /api/v1/auth/login when configured, or explicit demo profile selection in SYNTHETIC_DEMO mode. */
+  async loginOfficer(
+    params: { identifier: string; password: string; profileId?: string },
+    overrideBaseUrl?: string,
+  ): Promise<ApiResponse<AuthLoginResult>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const response = await requestFastApiEndpoint<{
+        access_token: string;
+        token_type?: string;
+        officer: OfficerProfile;
+      }>(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            identifier: params.identifier.trim(),
+            password: params.password,
+          }),
+        },
+        overrideBaseUrl,
+      );
+      if (!response.ok) return response;
+      if (
+        typeof response.data.access_token !== "string" ||
+        !response.data.access_token.trim() ||
+        !response.data.officer ||
+        typeof response.data.officer.id !== "string"
+      ) {
+        return {
+          ok: false,
+          error: "FastAPI login response is missing required access_token or officer fields.",
+          errorKind: "invalid_response",
+          retryable: false,
+          sourceMode: "FASTAPI_BACKEND",
+          latencyMs: response.latencyMs,
+        };
+      }
+      setApiAccessToken(response.data.access_token);
+      return {
+        ok: true,
+        data: {
+          accessToken: response.data.access_token,
+          tokenType: "bearer",
+          officer: { ...response.data.officer, sourceMode: "FASTAPI_BACKEND" },
+        },
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: response.latencyMs,
+      };
+    }
+
+    await delay(DEMO_LATENCY_MS);
+    const cleaned = params.identifier.trim().toLowerCase();
+    const matched =
+      DEMO_OFFICER_PROFILES.find(
+        (p) =>
+          (params.profileId && p.id === params.profileId) ||
+          p.email.toLowerCase() === cleaned ||
+          p.badgeNumber.toLowerCase() === cleaned ||
+          p.name.toLowerCase() === cleaned,
+      ) ?? DEMO_OFFICER_PROFILES[0]!;
+
+    return {
+      ok: true,
+      data: {
+        accessToken: null,
+        tokenType: "demo",
+        officer: matched,
+      },
+      sourceMode: "SYNTHETIC_DEMO",
+      latencyMs: DEMO_LATENCY_MS,
+    };
+  },
+
+  /** Validate active FastAPI session token via GET /api/v1/auth/me */
+  async fetchCurrentOfficer(overrideBaseUrl?: string): Promise<ApiResponse<OfficerProfile>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (!runtime.isLiveBackend) {
+      return {
+        ok: false,
+        error: "Session verification requires VITE_API_BASE_URL (FASTAPI_BACKEND mode).",
+        errorKind: "unconfigured",
+        retryable: false,
+        sourceMode: "SYNTHETIC_DEMO",
+        latencyMs: 0,
+      };
+    }
+    const res = await requestFastApiEndpoint<{ officer: OfficerProfile }>(
+      "/api/v1/auth/me",
+      { method: "GET" },
+      overrideBaseUrl,
+    );
+    if (!res.ok) return res;
+    return {
+      ok: true,
+      data: { ...res.data.officer, sourceMode: "FASTAPI_BACKEND" },
+      sourceMode: "FASTAPI_BACKEND",
+      latencyMs: res.latencyMs,
+    };
+  },
+
+  /** Sign out and clear in-memory Bearer token */
+  async logoutOfficer(overrideBaseUrl?: string): Promise<ApiResponse<{ ok: true }>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend && inMemoryAuthToken) {
+      const res = await requestFastApiEndpoint<{ ok: true }>(
+        "/api/v1/auth/logout",
+        { method: "POST" },
+        overrideBaseUrl,
+      );
+      setApiAccessToken(null);
+      return res;
+    }
+    setApiAccessToken(null);
+    return {
+      ok: true,
+      data: { ok: true },
+      sourceMode: runtime.mode,
+      latencyMs: 0,
+    };
+  },
+
   /** Step 1 & 2: Validate uploaded file or manual synthetic complaint intake */
-  async validateComplaintDraft(draft: NewComplaintDraft): Promise<ApiResponse<ValidationResult>> {
+  async validateComplaintDraft(
+    draft: NewComplaintDraft,
+    overrideBaseUrl?: string,
+  ): Promise<ApiResponse<ValidationResult>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      return requestFastApiEndpoint<ValidationResult>(
+        "/api/v1/complaints/validate",
+        { method: "POST", body: JSON.stringify(draft) },
+        overrideBaseUrl,
+      );
+    }
+
     await delay(DEMO_LATENCY_MS);
     if (draft.simulateError) {
       return {
         ok: false,
         error:
           "Simulated validation service timeout (demo error test). Retry or disable error simulation.",
+        errorKind: "timeout",
+        retryable: true,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -241,6 +915,8 @@ export const investigationApi = {
       return {
         ok: false,
         error: "Unsupported file extension. Upload a .csv, .xlsx, .xls, or .json complaint sheet.",
+        errorKind: "validation",
+        retryable: false,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -251,6 +927,8 @@ export const investigationApi = {
         ok: false,
         error:
           "Required complaint fields missing: provide district, category, and a brief narrative (12+ characters).",
+        errorKind: "validation",
+        retryable: false,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -285,11 +963,61 @@ export const investigationApi = {
     };
   },
 
+  /** Step 1: Create complaint via POST /api/v1/complaints when FastAPI backend is configured */
+  async createComplaint(
+    draft: NewComplaintDraft,
+    overrideBaseUrl?: string,
+  ): Promise<ApiResponse<CentralComplaintRecord>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (!runtime.isLiveBackend) {
+      return {
+        ok: false,
+        error: "createComplaint requires FASTAPI_BACKEND mode (VITE_API_BASE_URL).",
+        errorKind: "unconfigured",
+        retryable: false,
+        sourceMode: "SYNTHETIC_DEMO",
+        latencyMs: 0,
+      };
+    }
+    const res = await requestFastApiEndpoint<CentralComplaintRecord>(
+      "/api/v1/complaints",
+      { method: "POST", body: JSON.stringify(draft) },
+      overrideBaseUrl,
+    );
+    if (!res.ok) return res;
+    if (typeof res.data.id !== "string" || !res.data.id.trim()) {
+      return {
+        ok: false,
+        error: "FastAPI complaint response is missing required complaint id.",
+        errorKind: "invalid_response",
+        retryable: false,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
+    }
+    return {
+      ok: true,
+      data: { ...res.data, recordOrigin: "SERVER_GENERATED" },
+      sourceMode: "FASTAPI_BACKEND",
+      latencyMs: res.latencyMs,
+    };
+  },
+
   /** Step 4: Correlate complaint indicators against centralized campaigns & regional matches */
   async runIntelligenceCorrelation(
     complaint: CentralComplaintRecord,
     indicators: CentralIndicatorRecord[],
+    overrideBaseUrl?: string,
   ): Promise<ApiResponse<CorrelationResult>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      return requestFastApiEndpoint<CorrelationResult>(
+        `/api/v1/complaints/${encodeURIComponent(complaint.id)}/correlate`,
+        { method: "POST", body: JSON.stringify({ complaint_id: complaint.id }) },
+        overrideBaseUrl,
+      );
+    }
+
     await delay(DEMO_LATENCY_MS);
     const linked = indicators.filter((ind) => ind.sourceComplaintIds.includes(complaint.id));
     const shared = linked.filter((ind) => ind.sourceComplaintIds.length > 1);
@@ -339,12 +1067,28 @@ export const investigationApi = {
   async runWebsiteInvestigation(
     url: string,
     simulateError?: boolean,
+    overrideBaseUrl?: string,
+    complaintId?: string,
   ): Promise<ApiResponse<WebsiteFinding>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const targetPath = complaintId
+        ? `/api/v1/complaints/${encodeURIComponent(complaintId)}/website-analysis`
+        : "/api/v1/website-analysis";
+      return requestFastApiEndpoint<WebsiteFinding>(
+        targetPath,
+        { method: "POST", body: JSON.stringify({ url: url.trim() }) },
+        overrideBaseUrl,
+      );
+    }
+
     await delay(DEMO_LATENCY_MS);
     if (simulateError) {
       return {
         ok: false,
         error: "Simulated capture sandbox unavailable (demo error state). Please retry.",
+        errorKind: "server_unavailable",
+        retryable: true,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -355,6 +1099,8 @@ export const investigationApi = {
       return {
         ok: false,
         error: "Enter a URL or domain to create a simulated website review.",
+        errorKind: "validation",
+        retryable: false,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -369,6 +1115,8 @@ export const investigationApi = {
         ok: false,
         error:
           "Invalid URL format. Provide a valid hostname (e.g. https://portal-review.example.net).",
+        errorKind: "validation",
+        retryable: false,
         sourceMode: "SYNTHETIC_DEMO",
         latencyMs: DEMO_LATENCY_MS,
       };
@@ -400,11 +1148,28 @@ export const investigationApi = {
     };
   },
 
-  /** Step 6: Simulated payment reference analysis */
+  /** Step 6: Simulated payment reference analysis (routes to FastAPI when configured) */
   async runPaymentAnalysis(
     complaint: CentralComplaintRecord,
     indicators: CentralIndicatorRecord[],
+    overrideBaseUrl?: string,
   ): Promise<ApiResponse<PaymentFinding[]>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const res = await requestFastApiEndpoint<{ items: PaymentFinding[] }>(
+        `/api/v1/complaints/${encodeURIComponent(complaint.id)}/payment-analysis`,
+        { method: "POST", body: JSON.stringify({ complaint_id: complaint.id }) },
+        overrideBaseUrl,
+      );
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: res.data.items,
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
+    }
+
     await delay(DEMO_LATENCY_MS);
     const paymentIndicators = indicators.filter(
       (ind) =>
@@ -446,12 +1211,22 @@ export const investigationApi = {
     };
   },
 
-  /** Step 7: Deterministic simulated risk scoring based on centralized case indicators */
+  /** Step 7: Deterministic simulated risk scoring (routes to FastAPI when configured) */
   async computeRiskScore(
     complaint: CentralComplaintRecord,
     indicators: CentralIndicatorRecord[],
     evidence: CentralEvidenceRecord[],
+    overrideBaseUrl?: string,
   ): Promise<ApiResponse<RiskAssessment>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      return requestFastApiEndpoint<RiskAssessment>(
+        `/api/v1/complaints/${encodeURIComponent(complaint.id)}/risk-score`,
+        { method: "POST", body: JSON.stringify({ complaint_id: complaint.id }) },
+        overrideBaseUrl,
+      );
+    }
+
     await delay(DEMO_LATENCY_MS);
     const linkedIndicators = indicators.filter((ind) =>
       ind.sourceComplaintIds.includes(complaint.id),
@@ -538,6 +1313,9 @@ export const investigationApi = {
         confidencePct,
         category,
         factors,
+        triggeredRules: factors.map((f) => f.label),
+        evidenceReferences: linkedEvidence.map((ev) => ev.id),
+        disclaimerLabel: "Investigative Risk Score — Not Fraud Probability",
         computedAt: nowStamp(),
         origin,
       },
@@ -546,16 +1324,172 @@ export const investigationApi = {
     };
   },
 
-  /** Step 13: Generate structured report draft from live centralized complaint state */
-  async generateInvestigationReport(params: {
-    complaint: CentralComplaintRecord;
-    reportType: string;
-    indicators: CentralIndicatorRecord[];
-    evidence: CentralEvidenceRecord[];
-    relatedComplaintIds: string[];
-    regionalSummary: string;
-    graphSummary?: GraphRelationshipSummary;
-  }): Promise<ApiResponse<GeneratedReportRecord>> {
+  /** Step 11: Register evidence item (returns server SHA-256 & Evidence ID in FASTAPI_BACKEND mode) */
+  async registerEvidence(
+    payload: RegisterEvidencePayload,
+    overrideBaseUrl?: string,
+  ): Promise<ApiResponse<CentralEvidenceRecord>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const res = await requestFastApiEndpoint<CentralEvidenceRecord>(
+        "/api/v1/evidence",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            complaint_id: payload.complaintId,
+            indicator_id: payload.indicatorId ?? null,
+            type: payload.type,
+            title: payload.title,
+            summary: payload.summary,
+          }),
+        },
+        overrideBaseUrl,
+      );
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: {
+          ...res.data,
+          recordOrigin: "SERVER_GENERATED",
+          hashOrigin: "SERVER_GENERATED",
+        },
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
+    }
+
+    await delay(DEMO_LATENCY_MS);
+    if (!payload.title.trim()) {
+      return {
+        ok: false,
+        error: "Provide an evidence title to register a record.",
+        errorKind: "validation",
+        retryable: false,
+        sourceMode: "SYNTHETIC_DEMO",
+        latencyMs: DEMO_LATENCY_MS,
+      };
+    }
+    const collectedAt = nowStamp();
+    const id = `EVD-DEMO-${160 + Math.floor(Math.random() * 800)}`;
+    return {
+      ok: true,
+      data: {
+        id,
+        type: payload.type,
+        title: payload.title.trim(),
+        complaintIds: [payload.complaintId],
+        indicatorIds: payload.indicatorId ? [payload.indicatorId] : [],
+        collectedAt,
+        sha256: makeDemoEvidenceHash(`${id}-${payload.title}-${collectedAt}`),
+        custodyStatus: "Awaiting review",
+        verificationStatus: "Simulated — Unverified",
+        officer: payload.officerName ?? "SI. Karthik R",
+        summary: payload.summary,
+        recordOrigin: "SYNTHETIC_DEMO",
+        hashOrigin: "SYNTHETIC_DEMO",
+      },
+      sourceMode: "SYNTHETIC_DEMO",
+      latencyMs: DEMO_LATENCY_MS,
+    };
+  },
+
+  /** Step 11: Update evidence verification status */
+  async updateEvidenceVerification(
+    evidenceId: string,
+    verificationStatus: VerificationStatus,
+    overrideBaseUrl?: string,
+  ): Promise<
+    ApiResponse<{
+      id: string;
+      verificationStatus: VerificationStatus;
+      custodyStatus: CentralEvidenceRecord["custodyStatus"];
+    }>
+  > {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const res = await requestFastApiEndpoint<{
+        id: string;
+        verificationStatus: VerificationStatus;
+        custodyStatus?: CentralEvidenceRecord["custodyStatus"];
+      }>(
+        `/api/v1/evidence/${encodeURIComponent(evidenceId)}/verification`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ verification_status: verificationStatus }),
+        },
+        overrideBaseUrl,
+      );
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: {
+          id: res.data.id,
+          verificationStatus: res.data.verificationStatus,
+          custodyStatus:
+            res.data.custodyStatus ??
+            (res.data.verificationStatus === "Officer Verified (Demo)"
+              ? "Integrity verified"
+              : "Awaiting review"),
+        },
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
+    }
+    await delay(60);
+    return {
+      ok: true,
+      data: {
+        id: evidenceId,
+        verificationStatus,
+        custodyStatus:
+          verificationStatus === "Officer Verified (Demo)"
+            ? "Integrity verified"
+            : "Awaiting review",
+      },
+      sourceMode: "SYNTHETIC_DEMO",
+      latencyMs: 60,
+    };
+  },
+
+  /** Step 13: Generate structured report draft from live centralized complaint state or FastAPI backend */
+  async generateInvestigationReport(
+    params: {
+      complaint: CentralComplaintRecord;
+      reportType: string;
+      indicators: CentralIndicatorRecord[];
+      evidence: CentralEvidenceRecord[];
+      relatedComplaintIds: string[];
+      regionalSummary: string;
+      graphSummary?: GraphRelationshipSummary;
+    },
+    overrideBaseUrl?: string,
+  ): Promise<ApiResponse<GeneratedReportRecord>> {
+    const runtime = getApiRuntimeInfo(overrideBaseUrl);
+    if (runtime.isLiveBackend) {
+      const res = await requestFastApiEndpoint<GeneratedReportRecord>(
+        "/api/v1/reports/generate",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            complaint_id: params.complaint.id,
+            report_type: params.reportType,
+          }),
+        },
+        overrideBaseUrl,
+      );
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        data: {
+          ...res.data,
+          recordOrigin: "SERVER_GENERATED",
+          generationStatus: res.data.generationStatus ?? "Generated",
+        },
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
+    }
+
     await delay(DEMO_LATENCY_MS);
     const {
       complaint,
@@ -597,69 +1531,203 @@ export const investigationApi = {
       `Campaign ${complaint.campaignId} compared against sibling synthetic clusters; linguistic similarity leads require independent officer review.`;
     const intelSummary = graphSummary?.intelligenceNetworkSummary ?? regionalSummary;
 
-    const content = [
-      `${SYNTHETIC_DEMO_BANNER}`,
-      `${reportType.toUpperCase()} — CYBER SENTINEL AI (DEMONSTRATION PROTOTYPE)`,
-      `Notice: Demonstration environment — all records are fictional. No live NCRP or police database connectivity.`,
-      ``,
-      `1. COMPLAINT INFORMATION & VERIFICATION STANDING`,
-      `Report ID: ${id}`,
-      `Complaint ID: ${complaint.id}`,
-      `Date Recorded: ${complaint.date} | Intake Channel: ${complaint.intakeChannel}`,
-      `District: ${complaint.district} | Category: ${complaint.category} | Reported Loss: ${complaint.loss}`,
-      `Campaign Cluster: ${complaint.campaignId} | Case Status: ${complaint.status} | Priority: ${complaint.priority}`,
-      `Officer Verification Status: ${complaint.verificationStatus}${complaint.verifiedBy ? ` (by ${complaint.verifiedBy} at ${complaint.verifiedAt ?? createdAt})` : " — Requires independent officer verification"}`,
-      ``,
-      `2. CASE SUMMARY`,
-      complaint.narrative,
-      ``,
-      `3. EXTRACTED DIGITAL INDICATORS (${indicators.length})`,
-      indicatorLines,
-      ``,
-      `4. WEBSITE ANALYSIS (OFFLINE SIMULATED)`,
-      complaint.websiteFinding
-        ? [
-            `URL: ${complaint.websiteFinding.url} | Domain: ${complaint.websiteFinding.domain}`,
-            `HTTP: ${complaint.websiteFinding.httpStatus} | Redirects: ${complaint.websiteFinding.redirectChain}`,
-            `IP: ${complaint.websiteFinding.ipAddress} | NS: ${complaint.websiteFinding.nameserver} | SSL: ${complaint.websiteFinding.sslStatus}`,
-            `Standing: ${complaint.websiteFinding.findingOrigin} (Reviewed ${complaint.websiteFinding.reviewedAt})`,
-          ].join("\n")
-        : `No website snapshot recorded for ${complaint.id}.`,
-      ``,
-      `5. PAYMENT ANALYSIS (UNVERIFIED SYNTHETIC REFERENCES)`,
-      complaint.paymentFindings.length > 0
-        ? complaint.paymentFindings
-            .map(
-              (p) =>
-                `- ${p.referenceType}: ${p.value} | Channel: ${p.gatewayName} | Loss: ${p.reportedAmount} | Linked Cases: ${p.repeatedCount} | Status: ${p.verificationStatus}`,
-            )
-            .join("\n")
-        : "- No payment references compiled yet.",
-      ``,
-      `6. PROVISIONAL RISK ASSESSMENT`,
-      complaint.riskAssessment
-        ? [
-            `Composite Risk Score: ${complaint.riskAssessment.compositeScore}/100 (${complaint.riskAssessment.category})`,
-            `Website Risk: ${complaint.riskAssessment.websiteRisk}/100 | Payment Risk: ${complaint.riskAssessment.paymentRisk}/100 | Confidence: ${complaint.riskAssessment.confidencePct}%`,
-            `Origin: ${complaint.riskAssessment.origin} | Computed: ${complaint.riskAssessment.computedAt}`,
-          ].join("\n")
-        : `Provisional Risk Score: Not yet computed.`,
-      ``,
-      `7. GRAPH RELATIONSHIP SUMMARY`,
-      `- Fraud Network Graph: ${fraudSummary}`,
-      `- Behavioural Similarity Graph: ${similaritySummary}`,
-      `- Intelligence Network Graph: ${intelSummary}`,
-      `- Related Demo Complaints: ${relatedComplaintIds.length > 0 ? relatedComplaintIds.join(", ") : "None"}`,
-      ``,
-      `8. EVIDENCE INVENTORY (${evidence.length})`,
-      evidenceLines,
-      ``,
-      `9. INVESTIGATION LIMITATIONS & OFFICER SAFEGUARD`,
-      `- ${SYNTHETIC_DEMO_BANNER}`,
-      `- No live NCRP integration, police database connectivity, bank/UPI gateway verification, or automated takedown execution exists in this prototype.`,
-      `- Observed technical or behavioural graph relationships are investigative leads only and do not establish common ownership, coordination, or criminal identity.`,
-      `- Independent legal verification and official evidentiary preservation through authorised channels remain mandatory.`,
-    ].join("\n");
+    const officerName =
+      complaint.verifiedBy ??
+      (complaint.assignedTo && complaint.assignedTo !== "Unassigned"
+        ? complaint.assignedTo
+        : "SI. Karthik R");
+
+    const officerDesignation = officerName.startsWith("Inspector")
+      ? "Inspector of Police, Cyber Crime Wing, Tamil Nadu Police"
+      : officerName.startsWith("HC.")
+        ? "Head Constable, Cyber Crime Wing, Tamil Nadu Police"
+        : "Sub-Inspector of Police, Cyber Crime Wing, Tamil Nadu Police";
+
+    const buildSection94BnssNotice = (): string => {
+      const verifiedTargets = indicators.filter(
+        (ind) =>
+          ind.verificationStatus === "Officer Verified (Demo)" &&
+          (ind.nodeType === "Domain/URL" ||
+            ind.nodeType === "Social Handle" ||
+            ind.nodeType === "UPI ID" ||
+            ind.nodeType === "Phone" ||
+            ind.nodeType === "Email"),
+      );
+      const urlOrHandleCandidates = indicators.filter(
+        (ind) =>
+          ind.nodeType === "Domain/URL" ||
+          ind.nodeType === "Social Handle" ||
+          ind.nodeType === "UPI ID" ||
+          ind.nodeType === "Email" ||
+          ind.nodeType === "Phone",
+      );
+
+      const primaryVerifiedTarget =
+        verifiedTargets[0]?.value ??
+        complaint.websiteFinding?.url ??
+        urlOrHandleCandidates[0]?.value ??
+        "Pending indicator extraction / officer verification";
+
+      const recipientIntermediaries = new Set<string>();
+      if (
+        complaint.websiteFinding ||
+        indicators.some((ind) => ind.nodeType === "Domain/URL" || ind.nodeType === "Nameserver")
+      ) {
+        const registrar =
+          complaint.websiteFinding?.registrar ?? "Domain Registrar / Hosting Provider";
+        recipientIntermediaries.add(
+          `Grievance / Nodal Officer — Web Hosting & Domain Intermediary (${registrar})`,
+        );
+      }
+      for (const ind of indicators) {
+        if (ind.nodeType === "Social Handle") {
+          recipientIntermediaries.add(
+            `Grievance / Nodal Officer — ${ind.platformTag ?? "Social Media"} Intermediary`,
+          );
+        }
+        if (ind.nodeType === "UPI ID" || ind.nodeType === "Payment Gateway") {
+          recipientIntermediaries.add(
+            "Nodal Officer — Payment Service Provider / UPI Intermediary (Demo Reference)",
+          );
+        }
+        if (ind.nodeType === "Email") {
+          recipientIntermediaries.add("Nodal Officer — Electronic Mail Service Intermediary");
+        }
+      }
+      if (recipientIntermediaries.size === 0) {
+        recipientIntermediaries.add(
+          "Grievance / Nodal Officer — Concerned Online Platform / Intermediary",
+        );
+      }
+
+      const targetLines = [
+        ...(complaint.websiteFinding
+          ? [
+              `- [Website URL] ${complaint.websiteFinding.url} (Domain: ${complaint.websiteFinding.domain}) | Standing: ${complaint.websiteFinding.findingOrigin}`,
+            ]
+          : []),
+        ...urlOrHandleCandidates.map(
+          (ind) =>
+            `- [${ind.nodeType}${ind.platformTag ? ` · ${ind.platformTag}` : ""}] ${ind.value} | Standing: ${ind.verificationStatus} | Confidence: ${ind.confidence}`,
+        ),
+      ];
+
+      return [
+        `${SYNTHETIC_DEMO_BANNER}`,
+        `SECTION 94 BNSS NOTICE — CYBER SENTINEL AI (DEMONSTRATION PROTOTYPE)`,
+        `Notice: Demonstration environment — all records are fictional. Draft requisition only; no live dispatch, NCRP, or police database connectivity.`,
+        ``,
+        `1. STATUTORY REFERENCE & NOTICE METADATA`,
+        `Notice Reference ID: ${id}`,
+        `Statutory Reference: Section 94 of the Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023 — Summons / Written Order to produce document, electronic communication, or digital record necessary for investigation`,
+        `Date: ${createdAt}`,
+        `Complaint Reference: ${complaint.id} (Recorded: ${complaint.date} | District: ${complaint.district} | Category: ${complaint.category})`,
+        `Campaign Cluster: ${complaint.campaignId} | Reported Synthetic Loss: ${complaint.loss}`,
+        `Case Verification Standing: ${complaint.verificationStatus}${complaint.verifiedBy ? ` (Verified by ${complaint.verifiedBy} at ${complaint.verifiedAt ?? createdAt})` : " — Officer verification required prior to formal issuance"}`,
+        ``,
+        `2. RECIPIENT PLATFORM / INTERMEDIARY`,
+        ...Array.from(recipientIntermediaries).map((item) => `To: ${item}`),
+        `Mode of Service: Authorised Law Enforcement Official Channel Only (Draft — Not Dispatched)`,
+        ``,
+        `3. VERIFIED URL / HANDLE & DIGITAL IDENTIFIERS`,
+        `Primary Verified URL / Handle: ${primaryVerifiedTarget}`,
+        ...(targetLines.length > 0
+          ? targetLines
+          : [
+              "- No URL, domain, social handle, or payment handle recorded for this complaint yet.",
+            ]),
+        ``,
+        `4. REQUISITION UNDER SECTION 94 BNSS, 2023`,
+        `Whereas investigation is underway in respect of Complaint Reference ${complaint.id} (${complaint.category}, ${complaint.district} District), and the digital records associated with the above-referenced URL / handle are considered necessary and desirable for the purposes of the said investigation, you are hereby requested under Section 94 of the Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023 to produce and preserve the following electronic records within the stipulated statutory period:`,
+        `- Subscriber registration details, linked mobile/email metadata, and KYC particulars associated with the referenced URL / handle;`,
+        `- Access logs, creation timestamps, login IP addresses with port/UTC timestamps, and linked account/device identifiers;`,
+        `- Associated transaction, payout, or gateway settlement references where applicable;`,
+        `- Preservation of relevant electronic communications and audit logs against deletion pending formal proceedings.`,
+        ``,
+        `5. SUPPORTING EVIDENCE INVENTORY (${evidence.length})`,
+        evidenceLines,
+        ``,
+        `6. ISSUING OFFICER DETAILS`,
+        `Officer Name: ${officerName}`,
+        `Designation: ${officerDesignation}`,
+        `Unit / Station: ${complaint.district} District Cyber Crime Police Station (Demonstration Prototype)`,
+        `Date: ${createdAt}`,
+        `Authorisation Standing: ${complaint.verificationStatus}`,
+        ``,
+        `7. INVESTIGATION LIMITATIONS & OFFICER SAFEGUARD`,
+        `- ${SYNTHETIC_DEMO_BANNER}`,
+        `- This Section 94 BNSS Notice is a demonstration draft prepared for officer review and editing; it is not electronically signed or dispatched to any live intermediary.`,
+        `- No live NCRP integration, police database connectivity, or automated takedown execution exists in this prototype.`,
+        `- Independent supervisory approval and official law-enforcement service channels remain mandatory before issuing any statutory notice.`,
+      ].join("\n");
+    };
+
+    const content =
+      reportType === "Section 94 BNSS Notice"
+        ? buildSection94BnssNotice()
+        : [
+            `${SYNTHETIC_DEMO_BANNER}`,
+            `${reportType.toUpperCase()} — CYBER SENTINEL AI (DEMONSTRATION PROTOTYPE)`,
+            `Notice: Demonstration environment — all records are fictional. No live NCRP or police database connectivity.`,
+            ``,
+            `1. COMPLAINT INFORMATION & VERIFICATION STANDING`,
+            `Report ID: ${id}`,
+            `Complaint ID: ${complaint.id}`,
+            `Date Recorded: ${complaint.date} | Intake Channel: ${complaint.intakeChannel}`,
+            `District: ${complaint.district} | Category: ${complaint.category} | Reported Loss: ${complaint.loss}`,
+            `Campaign Cluster: ${complaint.campaignId} | Case Status: ${complaint.status} | Priority: ${complaint.priority}`,
+            `Officer Verification Status: ${complaint.verificationStatus}${complaint.verifiedBy ? ` (by ${complaint.verifiedBy} at ${complaint.verifiedAt ?? createdAt})` : " — Requires independent officer verification"}`,
+            ``,
+            `2. CASE SUMMARY`,
+            complaint.narrative,
+            ``,
+            `3. EXTRACTED DIGITAL INDICATORS (${indicators.length})`,
+            indicatorLines,
+            ``,
+            `4. WEBSITE ANALYSIS (OFFLINE SIMULATED)`,
+            complaint.websiteFinding
+              ? [
+                  `URL: ${complaint.websiteFinding.url} | Domain: ${complaint.websiteFinding.domain}`,
+                  `HTTP: ${complaint.websiteFinding.httpStatus} | Redirects: ${complaint.websiteFinding.redirectChain}`,
+                  `IP: ${complaint.websiteFinding.ipAddress} | NS: ${complaint.websiteFinding.nameserver} | SSL: ${complaint.websiteFinding.sslStatus}`,
+                  `Standing: ${complaint.websiteFinding.findingOrigin} (Reviewed ${complaint.websiteFinding.reviewedAt})`,
+                ].join("\n")
+              : `No website snapshot recorded for ${complaint.id}.`,
+            ``,
+            `5. PAYMENT ANALYSIS (UNVERIFIED SYNTHETIC REFERENCES)`,
+            complaint.paymentFindings.length > 0
+              ? complaint.paymentFindings
+                  .map(
+                    (p) =>
+                      `- ${p.referenceType}: ${p.value} | Channel: ${p.gatewayName} | Loss: ${p.reportedAmount} | Linked Cases: ${p.repeatedCount} | Status: ${p.verificationStatus}`,
+                  )
+                  .join("\n")
+              : "- No payment references compiled yet.",
+            ``,
+            `6. PROVISIONAL RISK ASSESSMENT`,
+            complaint.riskAssessment
+              ? [
+                  `Composite Risk Score: ${complaint.riskAssessment.compositeScore}/100 (${complaint.riskAssessment.category})`,
+                  `Website Risk: ${complaint.riskAssessment.websiteRisk}/100 | Payment Risk: ${complaint.riskAssessment.paymentRisk}/100 | Confidence: ${complaint.riskAssessment.confidencePct}%`,
+                  `Origin: ${complaint.riskAssessment.origin} | Computed: ${complaint.riskAssessment.computedAt}`,
+                ].join("\n")
+              : `Provisional Risk Score: Not yet computed.`,
+            ``,
+            `7. GRAPH RELATIONSHIP SUMMARY`,
+            `- Fraud Network Graph: ${fraudSummary}`,
+            `- Behavioural Similarity Graph: ${similaritySummary}`,
+            `- Intelligence Network Graph: ${intelSummary}`,
+            `- Related Demo Complaints: ${relatedComplaintIds.length > 0 ? relatedComplaintIds.join(", ") : "None"}`,
+            ``,
+            `8. EVIDENCE INVENTORY (${evidence.length})`,
+            evidenceLines,
+            ``,
+            `9. INVESTIGATION LIMITATIONS & OFFICER SAFEGUARD`,
+            `- ${SYNTHETIC_DEMO_BANNER}`,
+            `- No live NCRP integration, police database connectivity, bank/UPI gateway verification, or automated takedown execution exists in this prototype.`,
+            `- Observed technical or behavioural graph relationships are investigative leads only and do not establish common ownership, coordination, or criminal identity.`,
+            `- Independent legal verification and official evidentiary preservation through authorised channels remain mandatory.`,
+          ].join("\n");
 
     return {
       ok: true,
@@ -668,9 +1736,14 @@ export const investigationApi = {
         complaintId: complaint.id,
         reportType,
         createdAt,
-        preparedBy: "SI. Karthik R",
+        preparedBy: officerName,
         verificationStatus: complaint.verificationStatus,
         content,
+        evidenceReferences: evidence.map((ev) => ev.id),
+        riskScoreSnapshot: complaint.riskAssessment?.compositeScore ?? null,
+        legalReviewStatus: "Draft — Requires Authorized Human & Legal Review",
+        recordOrigin: "SYNTHETIC_DEMO",
+        generationStatus: "Draft",
       },
       sourceMode: "SYNTHETIC_DEMO",
       latencyMs: DEMO_LATENCY_MS,

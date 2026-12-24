@@ -904,10 +904,11 @@ function BehaviouralSimilarityInner() {
           </div>
 
           {/* SIDE-BY-SIDE MESSAGE EXCERPTS EVIDENCE CARD (FOR CLICKED EDGE) */}
-          <section
-            aria-label="Side-by-side message excerpt evidence"
-            className="mt-3 rounded-xl border border-[#DCE4F0] bg-white p-4 shadow-[0_1px_3px_rgba(15,36,71,0.04)]"
-          >
+          {activeEdge ? (
+            <section
+              aria-label="Side-by-side message excerpt evidence"
+              className="mt-3 rounded-xl border border-[#DCE4F0] bg-white p-4 shadow-[0_1px_3px_rgba(15,36,71,0.04)]"
+            >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
               <div className="flex items-center gap-2">
                 <MessageSquareQuote className="size-4 text-[#1D5AC7]" aria-hidden="true" />
@@ -975,7 +976,15 @@ function BehaviouralSimilarityInner() {
                 Complaint reporting time is never treated as scammer activity time.
               </span>
             </div>
-          </section>
+            </section>
+          ) : (
+            <section
+              aria-label="Side-by-side message excerpt evidence"
+              className="mt-3 rounded-xl border border-[#DCE4F0] bg-white p-4 text-[12px] text-[#5B6B82] shadow-[0_1px_3px_rgba(15,36,71,0.04)]"
+            >
+              No behavioural similarity pairs available yet.
+            </section>
+          )}
         </div>
 
         {/* RIGHT DETAILS PANEL */}
@@ -1005,8 +1014,10 @@ function BehaviouralSimilarityInner() {
 
           {detailsOpen && (
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5 text-[12px]">
-              {/* Pair Score Header */}
-              <div className="rounded-lg border border-[#DCE4F0] bg-[#FAFBFD] p-3">
+              {activeEdge ? (
+                <>
+                  {/* Pair Score Header */}
+                  <div className="rounded-lg border border-[#DCE4F0] bg-[#FAFBFD] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[14px] font-bold text-[#0F2447]">
                     {activeEdge.source} ↔ {activeEdge.target}
@@ -1057,6 +1068,12 @@ function BehaviouralSimilarityInner() {
                   {activeEdge.timingDetail}
                 </p>
               </div>
+                </>
+              ) : (
+                <div className="rounded-lg border border-[#E2E8F0] bg-[#FAFBFD] p-3 text-[#5B6B82]">
+                  No similarity pair selected.
+                </div>
+              )}
 
               {/* Quick Switcher Between All Campaign Pairs */}
               <div className="rounded-lg border border-[#E2E8F0]">
@@ -1075,7 +1092,7 @@ function BehaviouralSimilarityInner() {
                             handleSelectEdge(pair.id);
                           }}
                           className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${
-                            activeEdge.id === pair.id ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
+                            activeEdge?.id === pair.id ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
                           }`}
                         >
                           <div>
@@ -1115,36 +1132,38 @@ function BehaviouralSimilarityInner() {
               )}
 
               {/* INTERCONNECTION TO PAGE 3 — INTELLIGENCE NETWORK GRAPH */}
-              <div className="mt-auto rounded-lg border border-[#C3DCFA] bg-[#F0F6FF] p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#1D4073]">
-                  <Globe2 className="size-3.5 text-[#1D63D5]" aria-hidden="true" />
-                  <span>Regional Match Drill-Down</span>
+              {activeEdge && (
+                <div className="mt-auto rounded-lg border border-[#C3DCFA] bg-[#F0F6FF] p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#1D4073]">
+                    <Globe2 className="size-3.5 text-[#1D63D5]" aria-hidden="true" />
+                    <span>Regional Match Drill-Down</span>
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[#334155]">
+                    Check which regional level (Local, District, State, or Inter-State PSI) matched{" "}
+                    <strong>{activeEdge.sharedIndicatorForRegionalTrace}</strong> for{" "}
+                    <strong>
+                      {activeEdge.source} &amp; {activeEdge.target}
+                    </strong>
+                    .
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sourceCamp = campaignNodes.find((c) => c.id === activeEdge.source);
+                      handleOpenIntelligence(
+                        activeEdge.source,
+                        sourceCamp?.name ?? activeEdge.source,
+                        activeEdge.sharedIndicatorForRegionalTrace,
+                        activeEdge.target,
+                      );
+                    }}
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1D63D5] px-3 py-2 text-[12px] font-semibold text-white shadow-xs transition-colors hover:bg-[#1752B5]"
+                  >
+                    <span>Inspect Regional Match in Intelligence Network</span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-[#334155]">
-                  Check which regional level (Local, District, State, or Inter-State PSI) matched{" "}
-                  <strong>{activeEdge.sharedIndicatorForRegionalTrace}</strong> for{" "}
-                  <strong>
-                    {activeEdge.source} &amp; {activeEdge.target}
-                  </strong>
-                  .
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sourceCamp = campaignNodes.find((c) => c.id === activeEdge.source);
-                    handleOpenIntelligence(
-                      activeEdge.source,
-                      sourceCamp?.name ?? activeEdge.source,
-                      activeEdge.sharedIndicatorForRegionalTrace,
-                      activeEdge.target,
-                    );
-                  }}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1D63D5] px-3 py-2 text-[12px] font-semibold text-white shadow-xs transition-colors hover:bg-[#1752B5]"
-                >
-                  <span>Inspect Regional Match in Intelligence Network</span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
+              )}
             </div>
           )}
         </aside>

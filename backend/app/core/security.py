@@ -1,15 +1,17 @@
-"""Password hashing (scrypt), JWT token issuance/verification, and RBAC dependencies."""
+"""Password hashing (Argon2id with legacy scrypt support), JWT + JTI revocation, and RBAC."""
 
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
-import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 import jwt
+from argon2 import PasswordHasher, Type as Argon2Type
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -18,34 +20,20 @@ from sqlalchemy.orm import Session
 from app.core.config import get_jwt_signing_key, get_settings
 from app.database.session import get_db
 
-SCRYPT_N = 2**14
-SCRYPT_R = 8
-SCRYPT_P = 1
-SCRYPT_DKLEN = 32
+_argon2_hasher = PasswordHasher(type=Argon2Type.ID)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str) -> str:
-    """Hash password using stdlib scrypt with per-password CSPRNG salt."""
+    """Hash password using Argon2id."""
     if not password or len(password) < 8:
         raise ValueError("Password must be at least 8 characters long.")
-    salt = secrets.token_bytes(16)
-    derived = hashlib.scrypt(
-        password.encode("utf-8"),
-        salt=salt,
-        n=SCRYPT_N,
-        r=SCRYPT_R,
-        p=SCRYPT_P,
-        dklen=SCRYPT_DKLEN,
-    )
-    salt_b64 = base64.b64encode(salt).decode("ascii")
-    dk_b64 = base64.b64encode(derived).decode("ascii")
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt_b64}${dk_b64}"
+    return _argon2_hasher.hash(password)
 
 
-def verify_password(password: str, stored_hash: str) -> bool:
-    """Verify plaintext password against stored scrypt hash in constant time."""
+def _verify_legacy_scrypt(password: str, stored_hash: str) -> bool:
+    """Verify legacy scrypt$N$r$p$salt$dk hashes in constant time."""
     try:
         algo, n_s, r_s, p_s, salt_b64, dk_b64 = stored_hash.split("$")
         if algo != "scrypt":
@@ -65,6 +53,32 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify plaintext password against Argon2id or legacy scrypt hash."""
+    if not password or not stored_hash:
+        return False
+    if stored_hash.startswith("$argon2id$"):
+        try:
+            return _argon2_hasher.verify(stored_hash, password)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False
+    if stored_hash.startswith("scrypt$"):
+        return _verify_legacy_scrypt(password, stored_hash)
+    return False
+
+
+def needs_rehash(stored_hash: str) -> bool:
+    """Return True if stored_hash is legacy scrypt or outdated Argon2id parameters."""
+    if stored_hash.startswith("scrypt$"):
+        return True
+    if stored_hash.startswith("$argon2id$"):
+        try:
+            return _argon2_hasher.check_needs_rehash(stored_hash)
+        except InvalidHashError:
+            return True
+    return True
+
+
 def create_access_token(
     *,
     subject: str,
@@ -73,12 +87,13 @@ def create_access_token(
     role: str,
     expires_minutes: int | None = None,
 ) -> tuple[str, int]:
-    """Create a signed HS256 JWT access token with role claims."""
+    """Create a signed HS256 JWT access token with JTI and role claims."""
     settings = get_settings()
     ttl_minutes = expires_minutes or settings.access_token_expire_minutes
     now = datetime.now(timezone.utc)
     exp = now + timedelta(minutes=ttl_minutes)
     payload: dict[str, Any] = {
+        "jti": uuid.uuid4().hex,
         "sub": subject,
         "email": email,
         "name": full_name,
@@ -119,8 +134,8 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
-    """Resolve authenticated officer user from Bearer JWT and verify active DB record."""
-    from app.models.entities import User
+    """Resolve authenticated officer user from Bearer JWT and verify active DB record & JTI."""
+    from app.models.entities import RevokedToken, User
 
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -130,6 +145,18 @@ def get_current_user(
         )
 
     claims = decode_access_token(credentials.credentials)
+    jti = claims.get("jti")
+    if jti:
+        revoked = db.execute(
+            select(RevokedToken).where(RevokedToken.jti == str(jti))
+        ).scalar_one_or_none()
+        if revoked is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication token has been revoked.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     user_id = claims.get("sub")
     if not user_id:
         raise HTTPException(

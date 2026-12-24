@@ -223,11 +223,27 @@ const allNodeTypes: FraudGraphNodeType[] = [
 ];
 
 function getEdgeColor(edge: FraudGraphEdgeRecord, sourceNode?: FraudGraphNodeRecord): string {
-  if (edge.strength === "weak") return "#64748B";
-  if (edge.relationType === "SHARED_UPI") return "#16A34A";
-  if (sourceNode?.nodeType === "Social Handle") return "#DB2777";
-  if (sourceNode?.nodeType === "Email") return "#EA580C";
-  return "#0284C7";
+  switch (edge.relationType) {
+    case "SHARED_UPI":
+      return "#16A34A";
+    case "SHARED_PHONE":
+      return "#0284C7";
+    case "SHARED_EMAIL":
+      return "#D97706";
+    case "SHARED_IP":
+      return "#64748B";
+    case "SHARED_HOSTING":
+      return "#475569";
+    case "SHARED_GATEWAY":
+      return "#7C3AED";
+    case "SAME_SSL_CERT":
+      return "#0D9488";
+    default:
+      if (edge.strength === "weak") return "#64748B";
+      if (sourceNode?.nodeType === "Social Handle") return "#DB2777";
+      if (sourceNode?.nodeType === "Email") return "#D97706";
+      return "#0284C7";
+  }
 }
 
 function confidenceBadgeClass(confidence: EvidenceConfidence): string {
@@ -364,14 +380,95 @@ function buildFlowNodes(
   }
 
   const layoutMap = viewMode === "cluster" ? clusterPositions : fullNetworkPositions;
-  let dynamicIndex = 0;
+  const hasUnknownNodes = sourceNodes.some((n) => !layoutMap[n.id]);
+
+  // Deterministic, collision-free 5-cluster layout when live/30-complaint data is loaded
+  const dynamicPositions: Record<string, { x: number; y: number }> = {};
+  if (hasUnknownNodes) {
+    const clusterDefs = [
+      { key: "kyc", match: /kyc|phishing|bank/i, col: 0, row: 0 },
+      { key: "job", match: /job|telegram|task/i, col: 1, row: 0 },
+      { key: "invest", match: /invest|trading|crypto|stock/i, col: 2, row: 0 },
+      { key: "courier", match: /courier|parcel|customs|fedex/i, col: 0, row: 1 },
+      { key: "loan", match: /loan|credit|emi/i, col: 1, row: 1 },
+      { key: "other", match: /.*/, col: 2, row: 1 },
+    ];
+    const clusterOrigin = (col: number, row: number) => ({
+      x: 40 + col * 880,
+      y: 40 + row * 680,
+    });
+    const complaintClusterMap: Record<string, string> = {};
+    const clusterComplaints: Record<string, FraudGraphNodeRecord[]> = {
+      kyc: [],
+      job: [],
+      invest: [],
+      courier: [],
+      loan: [],
+      other: [],
+    };
+    for (const node of sourceNodes) {
+      if (node.nodeType === "Complaint") {
+        const text = `${node.label ?? ""} ${node.district ?? ""}`;
+        const found = clusterDefs.find((c) => c.match.test(text)) ?? clusterDefs[5]!;
+        complaintClusterMap[node.id] = found.key;
+        clusterComplaints[found.key]!.push(node);
+      }
+    }
+    for (const def of clusterDefs) {
+      const origin = clusterOrigin(def.col, def.row);
+      const list = clusterComplaints[def.key] ?? [];
+      list.forEach((node, idx) => {
+        const c = idx % 3;
+        const r = Math.floor(idx / 3);
+        dynamicPositions[node.id] = {
+          x: origin.x + 24 + c * 260,
+          y: origin.y + 60 + r * 125,
+        };
+      });
+    }
+    const clusterIndCount: Record<string, number> = {
+      kyc: 0,
+      job: 0,
+      invest: 0,
+      courier: 0,
+      loan: 0,
+      other: 0,
+    };
+    let bridgeIdx = 0;
+    for (const node of sourceNodes) {
+      if (node.nodeType !== "Complaint") {
+        const connectedClusters = new Set<string>();
+        for (const edge of sourceEdges) {
+          if (edge.source === node.id && complaintClusterMap[edge.target]) {
+            connectedClusters.add(complaintClusterMap[edge.target]!);
+          } else if (edge.target === node.id && complaintClusterMap[edge.source]) {
+            connectedClusters.add(complaintClusterMap[edge.source]!);
+          }
+        }
+        if (connectedClusters.size > 1) {
+          dynamicPositions[node.id] = {
+            x: 160 + bridgeIdx * 250,
+            y: 615,
+          };
+          bridgeIdx += 1;
+        } else {
+          const targetKey = Array.from(connectedClusters)[0] ?? "other";
+          const def = clusterDefs.find((d) => d.key === targetKey) ?? clusterDefs[5]!;
+          const origin = clusterOrigin(def.col, def.row);
+          const idx = clusterIndCount[targetKey] ?? 0;
+          clusterIndCount[targetKey] = idx + 1;
+          dynamicPositions[node.id] = {
+            x: origin.x + 24 + (idx % 3) * 250,
+            y: origin.y + 420 + Math.floor(idx / 3) * 95,
+          };
+        }
+      }
+    }
+  }
+
   const entityNodes: FraudFlowNode[] = sourceNodes.map((record) => {
     const known = layoutMap[record.id];
-    const fallbackPos = known ?? {
-      x: 985 + Math.floor(dynamicIndex / 3) * 165,
-      y: 115 + (dynamicIndex % 3) * 145,
-    };
-    if (!known) dynamicIndex += 1;
+    const fallbackPos = known ?? dynamicPositions[record.id] ?? { x: 100, y: 100 };
     return {
       id: record.id,
       type: "entity",
@@ -904,7 +1001,7 @@ function FraudNetworkGraphInner() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [confidenceFilter, setConfidenceFilter] = useState<string>("all");
-  const [showLabels, setShowLabels] = useState(true);
+  const [showLabels, setShowLabels] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -1119,7 +1216,7 @@ function FraudNetworkGraphInner() {
     setSearch("");
     setTypeFilter("all");
     setConfidenceFilter("all");
-    setShowLabels(true);
+    setShowLabels(false);
     setNodes(
       buildFlowNodes(
         sourceNodes,
@@ -1842,27 +1939,29 @@ function FraudNetworkGraphInner() {
                   <Layers className="size-3.5 text-[#1D63D5]" aria-hidden="true" />
                   <span>Campaign Cluster Drill-Down</span>
                 </div>
-                <p className="mt-1 text-[12.5px] font-bold text-[#0F2447]">
-                  {selectedCampaign.id} · {selectedCampaign.name}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#475569]">
-                  {selectedCampaign.summary}
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {sourceCampaigns.map((camp) => (
-                    <button
-                      key={camp.id}
-                      type="button"
-                      onClick={() =>
-                        handleOpenSimilarity(
-                          camp.id,
-                          selectedNode && selectedNode.nodeType !== "Complaint"
-                            ? selectedNode.label
-                            : undefined,
-                        )
-                      }
-                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
-                        camp.id === selectedCampaign.id
+                {selectedCampaign ? (
+                  <>
+                    <p className="mt-1 text-[12.5px] font-bold text-[#0F2447]">
+                      {selectedCampaign.id} · {selectedCampaign.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#475569]">
+                      {selectedCampaign.summary}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {sourceCampaigns.map((camp) => (
+                        <button
+                          key={camp.id}
+                          type="button"
+                          onClick={() =>
+                            handleOpenSimilarity(
+                              camp.id,
+                              selectedNode && selectedNode.nodeType !== "Complaint"
+                                ? selectedNode.label
+                                : undefined,
+                            )
+                          }
+                          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                            camp.id === selectedCampaign.id
                           ? "bg-[#1D63D5] text-white shadow-xs hover:bg-[#1752B5]"
                           : "border border-[#BFDBFE] bg-white text-[#1D5AC7] hover:bg-[#EFF6FF]"
                       }`}
@@ -1871,7 +1970,13 @@ function FraudNetworkGraphInner() {
                       <ArrowRight className="size-3" aria-hidden="true" />
                     </button>
                   ))}
-                </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
+                    No campaign clusters available yet.
+                  </p>
+                )}
               </div>
             </div>
           )}

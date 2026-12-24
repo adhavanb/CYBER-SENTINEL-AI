@@ -46,12 +46,20 @@ type DashboardMetric = {
 
 const alertItems = [
   {
-    title: "Website content changed",
-    detail: "portal-review.example.net · 11 min ago",
+    title: "Website content change monitoring",
+    detail: "Active watched domains · awaiting officer check",
     level: "High",
   },
-  { title: "New domain indicator extracted", detail: "DEMO-CC-0481 · 35 min ago", level: "Medium" },
-  { title: "Evidence review pending", detail: "EVD-DEMO-141 · 1 hr ago", level: "Medium" },
+  {
+    title: "Domain indicator review",
+    detail: "Extracted URLs & domains · awaiting verification",
+    level: "Medium",
+  },
+  {
+    title: "Evidence review pending",
+    detail: "Custody artifacts · SHA-256 verification required",
+    level: "Medium",
+  },
 ];
 
 function MetricCard({ metric }: { metric: DashboardMetric }) {

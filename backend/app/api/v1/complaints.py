@@ -11,6 +11,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.security import get_current_user, require_roles
+from app.services.extraction_service import extract_indicators_hybrid
+from app.services.sandbox_service import (
+    InvalidTargetUrlError,
+    SandboxTimeoutError,
+    SsrfBlockedError,
+    TooManyRedirectsError,
+    validate_target_url,
+)
 from app.database.session import get_db
 from app.models.entities import Complaint, ComplaintIndicator, OfficerVerification, User
 from app.repositories.investigation_repo import (
@@ -392,6 +400,94 @@ def get_complaint(
     return ComplaintOut(**serialize_complaint(complaint))
 
 
+@router.post("/{complaint_id}/extract")
+def extract_complaint_indicators(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Run hybrid regex + local Ollama qwen2.5:3b grounded extraction on a complaint."""
+    from app.models.entities import Indicator
+    import uuid
+
+    complaint = resolve_complaint(db, complaint_id)
+    if complaint is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Complaint '{complaint_id}' not found.",
+        )
+
+    result = extract_indicators_hybrid(complaint.id, complaint.narrative)
+    persisted: list[dict] = []
+    for item in result.indicators:
+        existing = db.execute(
+            select(Indicator).where(
+                Indicator.node_type == item.indicator_type,
+                Indicator.value_normalized == item.normalized_value,
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            existing = Indicator(
+                indicator_code=f"IND-SRV-{uuid.uuid4().hex[:8].upper()}",
+                node_type=item.indicator_type,
+                value=item.original_value,
+                value_normalized=item.normalized_value,
+                confidence=item.confidence,
+                status="Pending Officer Review",
+            )
+            db.add(existing)
+            db.flush()
+
+        link = db.execute(
+            select(ComplaintIndicator).where(
+                ComplaintIndicator.complaint_id == complaint.id,
+                ComplaintIndicator.indicator_id == existing.id,
+            )
+        ).scalar_one_or_none()
+        if link is None:
+            db.add(
+                ComplaintIndicator(
+                    complaint_id=complaint.id,
+                    indicator_id=existing.id,
+                    relation_type="Extracted",
+                )
+            )
+
+        persisted.append(
+            {
+                "indicator_id": existing.indicator_code,
+                "type": item.indicator_type,
+                "original_value": item.original_value,
+                "normalized_value": item.normalized_value,
+                "source_complaint_id": complaint.complaint_code,
+                "source_text": item.source_text,
+                "source_start_position": item.source_start_position,
+                "source_end_position": item.source_end_position,
+                "extraction_method": item.extraction_method,
+                "confidence": item.confidence,
+                "verification_status": "Pending Officer Review",
+            }
+        )
+
+    append_audit_log(
+        db,
+        user=current_user,
+        action=f"Indicator extraction ({result.extraction_method})",
+        target=complaint.complaint_code,
+        result="Success",
+    )
+    db.commit()
+
+    return {
+        "complaintId": complaint.complaint_code,
+        "extractionMethod": result.extraction_method,
+        "aiServiceStatus": result.ai_service_status,
+        "cached": result.cached,
+        "count": len(persisted),
+        "indicators": persisted,
+    }
+
+
 @router.patch("/{complaint_id}", response_model=ComplaintOut)
 def update_complaint(
     complaint_id: str,
@@ -488,12 +584,27 @@ def analyze_website(
     if complaint is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found.")
     try:
+        validate_target_url(payload.url)
         record = run_website_analysis_for_complaint(
             db,
             complaint=complaint,
             url=payload.url,
             user=current_user,
         )
+    except SsrfBlockedError as exc:
+        append_audit_log(
+            db,
+            user=current_user,
+            action="website.ssrf_blocked",
+            target=payload.url[:255],
+            result="Blocked",
+        )
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except (InvalidTargetUrlError, TooManyRedirectsError) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except SandboxTimeoutError as exc:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     db.commit()
@@ -538,6 +649,7 @@ def analyze_payments(
     ]
 
 
+@router.post("/{complaint_id}/risk-score", response_model=RiskAssessmentOut)
 @router.post("/{complaint_id}/risk-assessment", response_model=RiskAssessmentOut)
 def assess_risk(
     complaint_id: str,

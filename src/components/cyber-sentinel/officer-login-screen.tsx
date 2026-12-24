@@ -1,17 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  Activity,
-  BadgeCheck,
+  Check,
   Eye,
   EyeOff,
-  FileCheck2,
   LockKeyhole,
-  ShieldCheck,
-  UserCheck,
+  Shield,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,24 +25,26 @@ import {
 
 function OfficerLoginHeader() {
   return (
-    <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 rounded-t-lg border-b border-[#18315F] bg-[#0B2046] px-5 py-4 text-white">
-      <div className="flex items-center gap-3">
-        <div className="grid size-10 place-items-center rounded-md border border-white/25 bg-[#13294B]">
-          <ShieldCheck className="size-5 text-[#FACC15]" />
+    <header className="border-b-2 border-[#1E3A8A] bg-[#0B2046] text-white">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div className="grid size-9 place-items-center rounded-sm border border-white/20 bg-[#13294B]">
+            <Shield className="size-4 text-[#FACC15]" aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-xs font-bold tracking-wider uppercase">
+              Tamil Nadu Police · Cyber Crime Wing
+            </p>
+            <p className="text-[11px] text-[#CBD5E1]">
+              Cyber Sentinel AI — Investigation &amp; Intelligence Portal
+            </p>
+          </div>
         </div>
-        <div>
-          <p className="text-xs font-bold tracking-[0.04em]">TAMIL NADU POLICE</p>
-          <p className="text-[11px] text-[#B9CEEE]">Cyber Crime Wing</p>
+        <div className="flex items-center gap-3">
+          <BackendConnectionIndicator compact={false} />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <BackendConnectionIndicator compact={false} />
-        <div className="text-right">
-          <p className="text-sm font-bold tracking-tight">CYBER SENTINEL AI</p>
-          <p className="text-[10.5px] text-[#B9CEEE]">Investigation &amp; Intelligence Portal</p>
-        </div>
-      </div>
-    </div>
+    </header>
   );
 }
 
@@ -54,13 +52,13 @@ export function OfficerLoginScreen({ gateReason }: { gateReason?: string | undef
   const navigate = useNavigate();
   const { runtime, officer: activeOfficer, signIn } = useAuth();
 
-  const [selectedProfileId, setSelectedProfileId] = useState<string>(
-    activeOfficer?.id ?? DEMO_OFFICER_PROFILES[0]!.id,
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
+    activeOfficer?.id ?? null,
   );
-  const selectedProfile: OfficerProfile =
-    DEMO_OFFICER_PROFILES.find((p) => p.id === selectedProfileId) ?? DEMO_OFFICER_PROFILES[0]!;
+  const selectedProfile: OfficerProfile | null =
+    DEMO_OFFICER_PROFILES.find((p) => p.id === selectedProfileId) ?? null;
 
-  const [identifier, setIdentifier] = useState<string>(selectedProfile.email);
+  const [identifier, setIdentifier] = useState<string>(activeOfficer?.email ?? "");
   const [password, setPassword] = useState<string>("");
   const [visible, setVisible] = useState(false);
   const [uiState, setUiState] = useState<ApiUiState>("idle");
@@ -75,11 +73,16 @@ export function OfficerLoginScreen({ gateReason }: { gateReason?: string | undef
 
   const handleSubmit = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
-    const trimmedIdentifier = identifier.trim() || selectedProfile.email;
+    const trimmedIdentifier = identifier.trim();
 
     if (runtime.isLiveBackend && (!trimmedIdentifier || password.length < 6)) {
       setUiState("error");
       setUiMessage("Enter your official officer ID/email and password (minimum 6 characters).");
+      return;
+    }
+    if (!runtime.isLiveBackend && !trimmedIdentifier && !selectedProfile) {
+      setUiState("error");
+      setUiMessage("Select an officer from the directory or enter an officer ID/email.");
       return;
     }
 
@@ -87,13 +90,13 @@ export function OfficerLoginScreen({ gateReason }: { gateReason?: string | undef
     setUiMessage(
       runtime.isLiveBackend
         ? `Authenticating ${trimmedIdentifier} with FastAPI backend…`
-        : `Starting synthetic demonstration session as ${selectedProfile.name}…`,
+        : `Starting synthetic demonstration session as ${selectedProfile?.name ?? trimmedIdentifier}…`,
     );
 
     const res = await signIn({
-      identifier: trimmedIdentifier,
+      identifier: trimmedIdentifier || selectedProfile?.email || "",
       password,
-      profileId: selectedProfile.id,
+      ...(selectedProfile ? { profileId: selectedProfile.id } : {}),
     });
 
     if (!res.ok) {
@@ -139,258 +142,232 @@ export function OfficerLoginScreen({ gateReason }: { gateReason?: string | undef
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] px-4 py-6 sm:px-8 sm:py-8">
+    <div className="flex min-h-screen flex-col bg-[#EEF1F5] text-[#0F172A]">
       <OfficerLoginHeader />
 
-      <div className="mx-auto max-w-5xl rounded-b-lg border border-t-0 border-[#DCE4F0] bg-white p-5 shadow-sm sm:p-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {gateReason && (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E]"
+            className="mb-4 flex items-start gap-2.5 rounded-sm border border-[#D97706] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#78350F]"
           >
-            <LockKeyhole className="mt-0.5 size-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+            <LockKeyhole className="mt-0.5 size-4 shrink-0 text-[#B45309]" aria-hidden="true" />
             <div>
-              <p className="font-semibold text-[#78350F]">Protected Investigation Route</p>
+              <p className="font-semibold">Authentication Required</p>
               <p className="mt-0.5">{gateReason}</p>
             </div>
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
-          {/* Left column: Officer profiles & portal overview */}
-          <div className="flex flex-col justify-between space-y-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className="border-[#93C5FD] bg-[#EFF6FF] text-[11px] font-semibold text-[#1D4073]"
-                >
-                  OFFICER PORTAL
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className={
-                    runtime.isLiveBackend
-                      ? "border-[#86EFAC] bg-[#F0FDF4] text-[11px] font-semibold text-[#15803D]"
-                      : "border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-medium text-[#475569]"
-                  }
-                >
-                  {runtime.mode === "FASTAPI_BACKEND" ? "FastAPI Auth Mode" : "Synthetic Demo Mode"}
-                </Badge>
-              </div>
-              <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#0F2447] sm:text-3xl">
-                Officer Authentication
-              </h1>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-[#475569]">
-                Sign in to access cybercrime complaint triage, extracted indicators, graph
-                intelligence, evidence integrity records, and official report drafting.
-              </p>
-            </div>
-
-            {/* Demo officer profile selector */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
+        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+          {/* Left Panel: Practical Officer Directory */}
+          <section className="flex flex-col rounded-sm border border-[#CBD5E1] bg-white">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+              <div>
+                <h1 className="text-sm font-bold text-[#0F2447]">
+                  Officer Directory
+                </h1>
+                <p className="text-[11px] text-[#475569]">
                   {runtime.isLiveBackend
-                    ? "Officer Directory Profiles (Prefill ID)"
-                    : "Demonstration Officer Profiles"}
+                    ? "Select an officer record to prefill official ID"
+                    : "Select a demonstration officer profile"}
                 </p>
-                <span className="text-[11px] text-[#64748B]">4 profiles available</span>
               </div>
-
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {DEMO_OFFICER_PROFILES.map((profile) => {
-                  const isSelected = profile.id === selectedProfile.id;
-                  return (
-                    <button
-                      key={profile.id}
-                      type="button"
-                      onClick={() => handleChooseProfile(profile)}
-                      className={`flex flex-col rounded-lg border p-3 text-left transition-colors ${
-                        isSelected
-                          ? "border-[#1D63D5] bg-[#EFF6FF]/70 ring-1 ring-[#1D63D5]/30"
-                          : "border-[#DCE4F0] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[13px] font-bold text-[#0F2447]">{profile.name}</span>
-                        {isSelected && (
-                          <BadgeCheck
-                            className="size-4 shrink-0 text-[#1D63D5]"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                      <span className="mt-0.5 text-[11.5px] font-medium text-[#1D4073]">
-                        {profile.role}
-                      </span>
-                      <span className="mt-1 text-[10.5px] text-[#64748B]">
-                        {profile.badgeNumber} · {profile.district}
-                      </span>
-                      <span className="mt-0.5 truncate text-[10.5px] text-[#64748B]">
-                        {profile.unit}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid gap-2 border-t border-[#E2E8F0] pt-4 text-xs text-[#475569] sm:grid-cols-3">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="size-4 shrink-0 text-[#1D63D5]" />
-                <span>FastAPI Bearer auth ready</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Activity className="size-4 shrink-0 text-[#1D63D5]" />
-                <span>13-step case workflow</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <FileCheck2 className="size-4 shrink-0 text-[#1D63D5]" />
-                <span>Evidence hash provenance</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right column: Sign-in form */}
-          <div className="rounded-lg border border-[#DCE4F0] bg-[#FAFBFD] p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#0F2447]">Officer Sign-In</h2>
-              <span className="rounded bg-[#E2E8F0] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#334155]">
-                {selectedProfile.badgeNumber}
+              <span className="rounded-sm border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-[11px] text-[#334155]">
+                {DEMO_OFFICER_PROFILES.length} Records
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#64748B]">
-              {runtime.isLiveBackend
-                ? `Authenticates via POST ${runtime.apiBaseUrl}/api/v1/auth/login (in-memory session token).`
-                : "Select a demonstration officer profile and sign in. No production credentials are verified."}
-            </p>
 
-            <div className="mt-4">
-              <ApiStateBanner
-                state={uiState}
-                message={uiMessage}
-                onRetry={() => void handleSubmit()}
-              />
+            <div className="divide-y divide-[#E2E8F0]">
+              {DEMO_OFFICER_PROFILES.map((profile) => {
+                const isSelected = selectedProfile !== null && profile.id === selectedProfile.id;
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    onClick={() => handleChooseProfile(profile)}
+                    className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
+                      isSelected
+                        ? "bg-[#EFF6FF] border-l-2 border-l-[#1D4ED8]"
+                        : "bg-white hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-[#0F2447]">
+                          {profile.name}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#475569]">
+                          {profile.badgeNumber}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11.5px] text-[#334155]">
+                        {profile.role} · {profile.district}
+                      </p>
+                      <p className="truncate text-[11px] text-[#64748B]">
+                        {profile.unit}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      {isSelected ? (
+                        <span className="inline-flex items-center gap-1 rounded-sm border border-[#1D4ED8] bg-[#1D4ED8] px-2 py-0.5 text-[11px] font-medium text-white">
+                          <Check className="size-3" aria-hidden="true" />
+                          Selected
+                        </span>
+                      ) : (
+                        <span className="inline-block rounded-sm border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-[11px] text-[#475569]">
+                          Select
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-user" className="text-xs font-semibold text-[#0F2447]">
-                  Officer ID or Official Email
-                </Label>
-                <Input
-                  id="login-user"
-                  required
-                  value={identifier}
-                  onChange={(event) => setIdentifier(event.target.value)}
-                  autoComplete="username"
-                  placeholder="karthik.r@tnpolice.example.invalid"
-                  className="bg-white"
+            <div className="mt-auto border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[11px] text-[#475569]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Auth Mode:{" "}
+                  <strong className="text-[#0F2447]">
+                    {runtime.mode === "FASTAPI_BACKEND"
+                      ? "FastAPI JWT"
+                      : "Synthetic Demo"}
+                  </strong>
+                </span>
+                <span className="font-mono text-[10.5px] text-[#64748B]">
+                  {runtime.isLiveBackend ? runtime.apiBaseUrl : "Local Simulation"}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Panel: Compact Officer Sign-In Form */}
+          <section className="rounded-sm border border-[#CBD5E1] bg-white">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+              <h2 className="text-sm font-bold text-[#0F2447]">Officer Sign-In</h2>
+              <span className="rounded-sm border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#334155]">
+                {selectedProfile ? selectedProfile.badgeNumber : "MANUAL"}
+              </span>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <div className="mb-3">
+                <ApiStateBanner
+                  state={uiState}
+                  message={uiMessage}
+                  onRetry={() => void handleSubmit()}
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="login-password" className="text-xs font-semibold text-[#0F2447]">
-                  Password {runtime.isLiveBackend ? "" : "(Optional in Demo Mode)"}
-                </Label>
-                <div className="relative">
+              <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
+                <div className="space-y-1">
+                  <Label htmlFor="login-user" className="text-xs font-semibold text-[#0F2447]">
+                    Officer ID or Official Email
+                  </Label>
                   <Input
-                    id="login-password"
-                    required={runtime.isLiveBackend}
-                    minLength={runtime.isLiveBackend ? 6 : undefined}
-                    type={visible ? "text" : "password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="current-password"
-                    placeholder={
-                      runtime.isLiveBackend
-                        ? "Enter FastAPI officer password"
-                        : "Leave blank or enter demo passphrase"
-                    }
-                    className="bg-white pr-10"
+                    id="login-user"
+                    required
+                    value={identifier}
+                    onChange={(event) => setIdentifier(event.target.value)}
+                    autoComplete="username"
+                    placeholder="karthik.r@tnpolice.example.invalid"
+                    className="h-9 rounded-sm border-[#CBD5E1] bg-white text-sm"
                   />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="login-password" className="text-xs font-semibold text-[#0F2447]">
+                    Password {runtime.isLiveBackend ? "" : "(Optional in Demo Mode)"}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="login-password"
+                      required={runtime.isLiveBackend}
+                      minLength={runtime.isLiveBackend ? 6 : undefined}
+                      type={visible ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      autoComplete="current-password"
+                      placeholder={
+                        runtime.isLiveBackend
+                          ? "Enter officer password"
+                          : "Leave blank or enter demo passphrase"
+                      }
+                      className="h-9 rounded-sm border-[#CBD5E1] bg-white pr-10 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-9 w-9 rounded-sm"
+                      onClick={() => setVisible((value) => !value)}
+                      aria-label={visible ? "Hide password" : "Show password"}
+                    >
+                      {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#475569]">
+                    Selected:{" "}
+                    <strong className="text-[#0F2447]">
+                      {selectedProfile ? selectedProfile.name : "Manual Entry"}
+                    </strong>
+                  </span>
+                  <Link
+                    to="/$screen"
+                    params={{ screen: "forgot-password" }}
+                    className="font-medium text-[#1D4ED8] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={uiState === "loading"}
+                  className="h-9 w-full rounded-sm bg-[#0B2046] text-xs font-semibold text-white hover:bg-[#132F63]"
+                >
+                  {runtime.isLiveBackend
+                    ? "Sign In"
+                    : `Continue as ${selectedProfile ? selectedProfile.name : "Officer"}`}
+                </Button>
+
+                {!runtime.isLiveBackend && selectedProfile && (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-0 top-0"
-                    onClick={() => setVisible((value) => !value)}
-                    aria-label={visible ? "Hide password" : "Show password"}
+                    variant="outline"
+                    disabled={uiState === "loading"}
+                    onClick={() => void handleQuickDemoSelect(selectedProfile)}
+                    className="h-9 w-full rounded-sm border-[#CBD5E1] text-xs"
                   >
-                    {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    Quick Switch to {selectedProfile.name}
                   </Button>
-                </div>
-              </div>
+                )}
+              </form>
 
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#475569]">
-                  Selected: <strong className="text-[#0F2447]">{selectedProfile.name}</strong>
-                </span>
-                <Link
-                  to="/$screen"
-                  params={{ screen: "forgot-password" }}
-                  className="font-medium text-[#1D63D5] hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={uiState === "loading"}
-                className="w-full bg-[#1D63D5] hover:bg-[#1751B3]"
-              >
-                <UserCheck className="mr-1.5 size-4" />
+              <p className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] leading-4 text-[#64748B]">
                 {runtime.isLiveBackend
-                  ? "Sign In via FastAPI Backend"
-                  : `Continue as ${selectedProfile.name}`}
-              </Button>
-
-              {!runtime.isLiveBackend && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={uiState === "loading"}
-                  onClick={() => void handleQuickDemoSelect(selectedProfile)}
-                  className="w-full text-xs"
-                >
-                  Quick Switch to {selectedProfile.name} (Synthetic Demo)
-                </Button>
-              )}
-            </form>
-
-            <div className="mt-4 rounded-md border border-[#FCD34D] bg-[#FFFBEB] p-3 text-[11px] leading-5 text-[#78350F]">
-              {runtime.isLiveBackend ? (
-                <>
-                  <span className="font-semibold">FastAPI Backend Authentication Active.</span>{" "}
-                  Protected investigation screens require a valid backend session. Backend errors
-                  are never replaced with synthetic mock data.
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold">Synthetic Demonstration Mode.</span> This
-                  environment does not perform production authentication or store credentials.
-                  Configure{" "}
-                  <code className="rounded bg-[#FEF3C7] px-1 font-mono text-[10px]">
-                    VITE_API_BASE_URL
-                  </code>{" "}
-                  to activate FastAPI JWT authentication.
-                </>
-              )}
+                  ? "Authorized personnel only. All authentication attempts and investigation actions are logged."
+                  : "Synthetic demonstration mode. Configure VITE_API_BASE_URL to enable FastAPI JWT authentication."}
+              </p>
             </div>
-          </div>
+          </section>
         </div>
-      </div>
+      </main>
 
-      <div className="mx-auto mt-4 flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-        <span>Tamil Nadu Police · Cyber Crime Wing</span>
-        <span>
-          {runtime.isLiveBackend
-            ? `FastAPI Target: ${runtime.apiBaseUrl}`
-            : "Synthetic demonstration environment · Fictional data only"}
-        </span>
-      </div>
+      <footer className="border-t border-[#CBD5E1] bg-white px-4 py-2.5 text-[11px] text-[#64748B] sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+          <span>Tamil Nadu Police · Cyber Crime Wing</span>
+          <span>
+            {runtime.isLiveBackend
+              ? `Target: ${runtime.apiBaseUrl}`
+              : "Synthetic demonstration environment"}
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

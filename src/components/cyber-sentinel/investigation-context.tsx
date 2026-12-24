@@ -175,14 +175,17 @@ const emptyThread: InvestigationThread = {
 const defaultDataset = createInitialInvestigationDataset();
 
 function nowLabel(): string {
-  return new Date().toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return (
+    new Date().toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }) + " IST"
+  );
 }
 
 function makeDemoHash(seed: string): string {
@@ -400,24 +403,24 @@ function applyDraftIngestion(
   const nextCampaigns = prev.campaigns.map((camp) =>
     camp.id === matchedCampaignId
       ? {
-          ...camp,
-          complaintCount: camp.complaintCount + 1,
-          districts: camp.districts.includes(draft.district)
-            ? camp.districts
-            : [...camp.districts, draft.district],
-        }
+        ...camp,
+        complaintCount: camp.complaintCount + 1,
+        districts: camp.districts.includes(draft.district)
+          ? camp.districts
+          : [...camp.districts, draft.district],
+      }
       : camp,
   );
 
   const nextBehaviouralCampaigns = prev.behaviouralCampaigns.map((camp) =>
     camp.id === matchedCampaignId
       ? {
-          ...camp,
-          complaintCount: camp.complaintCount + 1,
-          districts: camp.districts.includes(draft.district)
-            ? camp.districts
-            : [...camp.districts, draft.district],
-        }
+        ...camp,
+        complaintCount: camp.complaintCount + 1,
+        districts: camp.districts.includes(draft.district)
+          ? camp.districts
+          : [...camp.districts, draft.district],
+      }
       : camp,
   );
 
@@ -439,6 +442,7 @@ function applyDraftIngestion(
     date:
       draft.date?.trim() ||
       new Date().toLocaleDateString("en-IN", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "short",
         year: "numeric",
@@ -510,7 +514,7 @@ function applyDraftIngestion(
 }
 
 export function InvestigationProvider({ children }: { children: ReactNode }) {
-  const { officer, runtime } = useAuth();
+  const { officer, runtime, isAuthenticated } = useAuth();
   const activeOfficerName = officer?.name ?? "SI. Karthik R";
   const [thread, setThread] = useState<InvestigationThread>(emptyThread);
   const [dataset, setDataset] = useState<InvestigationDataset>(() =>
@@ -529,11 +533,171 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
   const datasetRef = useRef<InvestigationDataset>(dataset);
   datasetRef.current = dataset;
 
-  // Hydrate persisted synthetic demo state ONLY in SYNTHETIC_DEMO mode (never mix into FASTAPI_BACKEND)
+  // Hydrate persisted state: from FastAPI /api/v1/complaints when authenticated in live mode,
+  // or from localStorage in SYNTHETIC_DEMO mode.
   useEffect(() => {
     if (runtime.isLiveBackend) {
       setHasHydrated(true);
-      return;
+      if (!isAuthenticated) return;
+      let cancelled = false;
+      (async () => {
+        try {
+          const { getApiAccessToken } = await import("@/lib/investigation-api");
+          const token = getApiAccessToken();
+          if (!token) return;
+          const resp = await fetch(`${runtime.apiBaseUrl}/api/v1/complaints`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!resp.ok || cancelled) return;
+          const payload = (await resp.json()) as {
+            complaints?: Array<Record<string, unknown>>;
+            items?: Array<Record<string, unknown>>;
+          };
+          const rows = Array.isArray(payload)
+            ? payload
+            : (payload.complaints ?? payload.items ?? []);
+          if (!Array.isArray(rows) || rows.length === 0 || cancelled) return;
+          const mapped = rows.map((row) => ({
+            ...row,
+            id: String(row.complaint_number ?? row.id ?? ""),
+            backendId: String(row.uuid ?? row.id ?? ""),
+            uuid: String(row.uuid ?? row.id ?? ""),
+            title: String(row.title ?? row.category ?? "Cybercrime Complaint"),
+            category: String(row.category ?? "Financial Fraud"),
+            district: String(row.district ?? "Chennai"),
+            campaignId: String(row.campaign_id ?? row.campaignId ?? "CL-UNASSIGNED"),
+            status: String(row.status ?? "Open"),
+            priority: String(row.priority ?? "Medium"),
+            assignedTo: String(row.assignedTo ?? row.officer_name ?? activeOfficerName),
+            verificationStatus: String(
+              row.verification_status ?? row.verificationStatus ?? "Pending Officer Verification",
+            ),
+            amountInr: Number.isFinite(Number(row.amount_inr ?? row.amountInr ?? row.amount))
+              ? Number(row.amount_inr ?? row.amountInr ?? row.amount)
+              : 0,
+            lossNumeric: Number.isFinite(Number(row.amount_inr ?? row.amountInr ?? row.amount ?? row.lossNumeric))
+              ? Number(row.amount_inr ?? row.amountInr ?? row.amount ?? row.lossNumeric)
+              : 0,
+            loss: `₹${(Number.isFinite(Number(row.amount_inr ?? row.amountInr ?? row.amount ?? row.lossNumeric))
+              ? Number(row.amount_inr ?? row.amountInr ?? row.amount ?? row.lossNumeric)
+              : 0
+            ).toLocaleString("en-IN")}`,
+            narrative: String(row.narrative ?? ""),
+            filedAt: String(row.created_at ?? row.filedAt ?? new Date().toISOString()),
+            officerName: String(row.officer_name ?? activeOfficerName),
+            completedSteps: Array.isArray(row.completedSteps ?? row.completed_steps)
+              ? (row.completedSteps ?? row.completed_steps)
+              : [1],
+            riskScore: Number.isFinite(Number(row.risk_score ?? (row.riskAssessment as { compositeScore?: number } | null)?.compositeScore))
+              ? Number(row.risk_score ?? (row.riskAssessment as { compositeScore?: number } | null)?.compositeScore)
+              : 0,
+            riskAssessment: (row.riskAssessment ?? row.risk_assessment ?? null) as InvestigationDataset["complaints"][number]["riskAssessment"],
+            websiteFinding: (row.websiteFinding ?? row.website_finding ?? null) as InvestigationDataset["complaints"][number]["websiteFinding"],
+            evidenceIds: Array.isArray(row.evidenceIds ?? row.evidence_ids)
+              ? (row.evidenceIds ?? row.evidence_ids)
+              : [],
+            extractedIndicators: Array.isArray(row.extractedIndicators ?? row.extracted_indicators)
+              ? (row.extractedIndicators ?? row.extracted_indicators)
+              : [],
+            officerNotes: Array.isArray(row.officerNotes ?? row.officer_notes)
+              ? (row.officerNotes ?? row.officer_notes)
+              : [],
+            paymentFindings: Array.isArray(row.paymentFindings ?? row.payment_findings)
+              ? (row.paymentFindings ?? row.payment_findings)
+              : [],
+            upiIds: Array.isArray(row.upi_ids) ? row.upi_ids : [],
+            phoneNumbers: Array.isArray(row.phone_numbers) ? row.phone_numbers : [],
+            domains: Array.isArray(row.domains) ? row.domains : [],
+            emails: Array.isArray(row.emails) ? row.emails : [],
+          }));
+          console.info("[CSAI hydrate] complaints:", mapped.length, mapped.map((c) => ({
+            id: c.id,
+            risk: c.riskAssessment?.compositeScore ?? null,
+            web: Boolean(c.websiteFinding),
+            payments: c.paymentFindings.length,
+          })));
+          setDataset((prev) => ({
+            ...prev,
+            complaints: mapped as unknown as InvestigationDataset["complaints"],
+          }));
+          setActiveComplaintIdState((prevId) => prevId || mapped[0]?.id || "");
+
+          // Hydrate indicators, evidence, reports, audit logs, and fraud network graph from backend
+          try {
+            const [indResp, graphResp, evResp, repResp, audResp] = await Promise.all([
+              fetch(`${runtime.apiBaseUrl}/api/v1/indicators`, {
+                headers: { Authorization: `Bearer ${token}` },
+              }),
+              fetch(`${runtime.apiBaseUrl}/api/v1/graphs/fraud-network`, {
+                headers: { Authorization: `Bearer ${token}` },
+              }),
+              fetch(`${runtime.apiBaseUrl}/api/v1/evidence`, {
+                headers: { Authorization: `Bearer ${token}` },
+              }),
+              fetch(`${runtime.apiBaseUrl}/api/v1/reports`, {
+                headers: { Authorization: `Bearer ${token}` },
+              }),
+              fetch(`${runtime.apiBaseUrl}/api/v1/audit-logs`, {
+                headers: { Authorization: `Bearer ${token}` },
+              }),
+            ]);
+            if (!cancelled && indResp.ok) {
+              const indPayload = (await indResp.json()) as {
+                indicators?: InvestigationDataset["indicators"];
+                items?: InvestigationDataset["indicators"];
+              };
+              const indRows = Array.isArray(indPayload)
+                ? indPayload
+                : (indPayload.indicators ?? indPayload.items ?? []);
+              if (Array.isArray(indRows) && indRows.length > 0) {
+                setDataset((prev) => ({ ...prev, indicators: indRows }));
+                setActiveIndicatorIdState((prevId) => prevId || indRows[0]?.id || "");
+              }
+            }
+            if (!cancelled && graphResp.ok) {
+              const graphPayload = (await graphResp.json()) as {
+                nodes?: InvestigationDataset["fraudNodes"];
+                edges?: InvestigationDataset["fraudEdges"];
+              };
+              if (Array.isArray(graphPayload.nodes) && Array.isArray(graphPayload.edges)) {
+                setDataset((prev) => ({
+                  ...prev,
+                  fraudNodes: graphPayload.nodes!,
+                  fraudEdges: graphPayload.edges!,
+                }));
+              }
+            }
+            if (!cancelled && evResp.ok) {
+              const evPayload = (await evResp.json()) as InvestigationDataset["evidence"];
+              if (Array.isArray(evPayload)) {
+                console.info("[CSAI hydrate] evidence:", evPayload.length);
+                setDataset((prev) => ({ ...prev, evidence: evPayload }));
+              }
+            }
+            if (!cancelled && repResp.ok) {
+              const repPayload = (await repResp.json()) as InvestigationDataset["reports"];
+              if (Array.isArray(repPayload)) {
+                console.info("[CSAI hydrate] reports:", repPayload.length);
+                setDataset((prev) => ({ ...prev, reports: repPayload }));
+              }
+            }
+            if (!cancelled && audResp.ok) {
+              const audPayload = (await audResp.json()) as InvestigationDataset["auditLog"];
+              if (Array.isArray(audPayload)) {
+                console.info("[CSAI hydrate] auditLog:", audPayload.length);
+                setDataset((prev) => ({ ...prev, auditLog: audPayload }));
+              }
+            }
+          } catch {
+            // Optional hydration endpoints; ignore if unavailable
+          }
+        } catch {
+          // Keep current state if backend fetch fails
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     const restored = loadPersistedInvestigationState();
     if (restored) {
@@ -545,7 +709,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       setLastSavedAt(restored.savedAt);
     }
     setHasHydrated(true);
-  }, [runtime.isLiveBackend]);
+    return undefined;
+  }, [activeOfficerName, isAuthenticated, runtime.apiBaseUrl, runtime.isLiveBackend]);
 
   // Persist subsequent synthetic demo mutations ONLY in SYNTHETIC_DEMO mode
   useEffect(() => {
@@ -978,13 +1143,13 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         complaints: prev.complaints.map((c) =>
           c.id === complaintId
             ? {
-                ...c,
-                campaignId: res.data.matchedCampaignId,
-                completedSteps: markStepComplete(c.completedSteps, "correlation"),
-                officerNotes: c.officerNotes.includes(res.data.summary)
-                  ? c.officerNotes
-                  : [res.data.summary, ...c.officerNotes],
-              }
+              ...c,
+              campaignId: res.data.matchedCampaignId,
+              completedSteps: markStepComplete(c.completedSteps, "correlation"),
+              officerNotes: (c.officerNotes ?? []).includes(res.data.summary)
+                ? c.officerNotes ?? []
+                : [res.data.summary, ...(c.officerNotes ?? [])],
+            }
             : c,
         ),
         intelligenceNodes: prev.intelligenceNodes.map((node) =>
@@ -1025,7 +1190,14 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       url: string,
       simulateError?: boolean,
     ): Promise<ApiResponse<CentralComplaintRecord>> => {
-      const res = await investigationApi.runWebsiteInvestigation(url, simulateError);
+      const target = dataset.complaints.find((c) => c.id === complaintId);
+      const targetId = (target as { backendId?: string } | undefined)?.backendId || complaintId;
+      const res = await investigationApi.runWebsiteInvestigation(
+        url,
+        simulateError,
+        undefined,
+        targetId,
+      );
       if (!res.ok) return res;
 
       const timestamp = nowLabel();
@@ -1279,10 +1451,10 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         evidence: [record, ...prev.evidence],
         indicators: input.indicatorId
           ? prev.indicators.map((ind) =>
-              ind.id === input.indicatorId
-                ? { ...ind, evidenceIds: [...ind.evidenceIds, id] }
-                : ind,
-            )
+            ind.id === input.indicatorId
+              ? { ...ind, evidenceIds: [...ind.evidenceIds, id] }
+              : ind,
+          )
           : prev.indicators,
         complaints: prev.complaints.map((c) =>
           c.id === input.complaintId
@@ -1328,10 +1500,10 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         evidence: [record, ...prev.evidence],
         indicators: input.indicatorId
           ? prev.indicators.map((ind) =>
-              ind.id === input.indicatorId
-                ? { ...ind, evidenceIds: [...ind.evidenceIds, record.id] }
-                : ind,
-            )
+            ind.id === input.indicatorId
+              ? { ...ind, evidenceIds: [...ind.evidenceIds, record.id] }
+              : ind,
+          )
           : prev.indicators,
         complaints: prev.complaints.map((c) =>
           c.id === input.complaintId
@@ -1372,10 +1544,10 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         evidence: prev.evidence.map((ev) =>
           ev.id === evidenceId
             ? {
-                ...ev,
-                custodyStatus: res.data.custodyStatus,
-                verificationStatus: res.data.verificationStatus,
-              }
+              ...ev,
+              custodyStatus: res.data.custodyStatus,
+              verificationStatus: res.data.verificationStatus,
+            }
             : ev,
         ),
         auditLog: [
@@ -1473,22 +1645,22 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
         const nextFlows = prev.crossLevelFlows.map((flow) =>
           flow.indicator.toLowerCase() === targetValue.toLowerCase()
             ? {
-                ...flow,
-                officerVerifiedStatus: isVerified
-                  ? ("Officer Verified" as const)
-                  : status === "Pending Officer Review" || status === "Needs Review"
-                    ? ("Pending Review" as const)
-                    : ("Unverified Lead" as const),
-              }
+              ...flow,
+              officerVerifiedStatus: isVerified
+                ? ("Officer Verified" as const)
+                : status === "Pending Officer Review" || status === "Needs Review"
+                  ? ("Pending Review" as const)
+                  : ("Unverified Lead" as const),
+            }
             : flow,
         );
 
         const nextFraudNodes = prev.fraudNodes.map((node) =>
           node.label.toLowerCase() === targetValue.toLowerCase()
             ? {
-                ...node,
-                status,
-              }
+              ...node,
+              status,
+            }
             : node,
         );
 
@@ -1537,20 +1709,20 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       const nextFlows = prev.crossLevelFlows.map((flow) =>
         flow.indicator.toLowerCase() === targetValue.toLowerCase()
           ? {
-              ...flow,
-              officerVerifiedStatus: nextVerified
-                ? ("Officer Verified" as const)
-                : ("Pending Review" as const),
-            }
+            ...flow,
+            officerVerifiedStatus: nextVerified
+              ? ("Officer Verified" as const)
+              : ("Pending Review" as const),
+          }
           : flow,
       );
 
       const nextFraudNodes = prev.fraudNodes.map((node) =>
         node.label.toLowerCase() === targetValue.toLowerCase()
           ? {
-              ...node,
-              status: nextVerified ? "Officer Verified (Demo)" : "Under Investigation",
-            }
+            ...node,
+            status: nextVerified ? "Officer Verified (Demo)" : "Under Investigation",
+          }
           : node,
       );
 
@@ -1697,11 +1869,11 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
       const similaritySummary =
         relatedSimPairs.length > 0
           ? relatedSimPairs
-              .map(
-                (p) =>
-                  `${p.source} ↔ ${p.target} (score ${p.similarityScore}/100, timing: ${p.timingEvidence === "Unavailable" ? "NOT AVAILABLE" : "Available"})`,
-              )
-              .join("; ")
+            .map(
+              (p) =>
+                `${p.source} ↔ ${p.target} (score ${p.similarityScore}/100, timing: ${p.timingEvidence === "Unavailable" ? "NOT AVAILABLE" : "Available"})`,
+            )
+            .join("; ")
           : `No cross-campaign similarity edges recorded for ${complaint.campaignId}.`;
 
       const fraudNetworkSummary = `${relatedFraudEdges.length} graph edge(s) (${strongEdgesCount} strong indicator matches, ${weakEdgesCount} weak infrastructure leads) connecting ${linkedIndicators.length} indicator(s) and ${relatedComplaintIds.length} related complaint(s).`;
@@ -1853,16 +2025,16 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
 
 const noopFallback: InvestigationContextValue = {
   thread: emptyThread,
-  focusCampaignInSimilarity: () => {},
-  focusCampaignInIntelligence: () => {},
-  setActiveIndicator: () => {},
-  clearThread: () => {},
+  focusCampaignInSimilarity: () => { },
+  focusCampaignInIntelligence: () => { },
+  setActiveIndicator: () => { },
+  clearThread: () => { },
   dataset: defaultDataset,
   activeComplaintId: "DEMO-CC-0481",
   activeIndicatorId: "ind-upi-01",
   activeComplaint: defaultDataset.complaints[0],
-  setActiveComplaintId: () => {},
-  setActiveIndicatorId: () => {},
+  setActiveComplaintId: () => { },
+  setActiveIndicatorId: () => { },
   getIndicatorsForComplaint: (id) =>
     defaultDataset.indicators.filter((ind) => ind.sourceComplaintIds.includes(id)),
   getEvidenceForComplaint: (id) =>
@@ -1943,12 +2115,12 @@ const noopFallback: InvestigationContextValue = {
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
-  toggleEvidenceVerification: () => {},
-  setEvidenceVerificationStatus: () => {},
-  toggleIndicatorVerification: () => {},
-  setIndicatorVerificationStatus: () => {},
-  recordOfficerVerification: () => {},
-  addCaseNote: () => {},
+  toggleEvidenceVerification: () => { },
+  setEvidenceVerificationStatus: () => { },
+  toggleIndicatorVerification: () => { },
+  setIndicatorVerificationStatus: () => { },
+  recordOfficerVerification: () => { },
+  addCaseNote: () => { },
   generateReport: async () => ({
     ok: false,
     error: "Provider not mounted",
@@ -1957,7 +2129,7 @@ const noopFallback: InvestigationContextValue = {
     sourceMode: "SYNTHETIC_DEMO",
     latencyMs: 0,
   }),
-  resetDemoDataset: () => {},
+  resetDemoDataset: () => { },
 };
 
 export function useInvestigation(): InvestigationContextValue {
@@ -1991,37 +2163,37 @@ export function InvestigationBreadcrumb({ currentStage }: { currentStage: Invest
     contextDetail: string | null;
     icon: typeof Network;
   }> = [
-    {
-      id: "fraud-network",
-      stepNum: "1",
-      label: "Fraud Network",
-      contextDetail: thread.campaignId
-        ? `${thread.campaignId}`
-        : activeComplaint
-          ? activeComplaint.id
-          : "Indicators ↔ Complaints",
-      icon: Network,
-    },
-    {
-      id: "campaign-similarity",
-      stepNum: "2",
-      label: "Behavioural Similarity",
-      contextDetail:
-        thread.campaignId && thread.relatedCampaignId
-          ? `${thread.campaignId} ↔ ${thread.relatedCampaignId}`
-          : thread.campaignId
-            ? `Focused: ${thread.campaignId}`
-            : "Campaign ↔ Campaign",
-      icon: Waypoints,
-    },
-    {
-      id: "intelligence-sharing",
-      stepNum: "3",
-      label: "Intelligence Network",
-      contextDetail: thread.indicatorValue ? thread.indicatorValue : "Local → Inter-State PSI",
-      icon: Globe2,
-    },
-  ];
+      {
+        id: "fraud-network",
+        stepNum: "1",
+        label: "Fraud Network",
+        contextDetail: thread.campaignId
+          ? `${thread.campaignId}`
+          : activeComplaint
+            ? activeComplaint.id
+            : "Indicators ↔ Complaints",
+        icon: Network,
+      },
+      {
+        id: "campaign-similarity",
+        stepNum: "2",
+        label: "Behavioural Similarity",
+        contextDetail:
+          thread.campaignId && thread.relatedCampaignId
+            ? `${thread.campaignId} ↔ ${thread.relatedCampaignId}`
+            : thread.campaignId
+              ? `Focused: ${thread.campaignId}`
+              : "Campaign ↔ Campaign",
+        icon: Waypoints,
+      },
+      {
+        id: "intelligence-sharing",
+        stepNum: "3",
+        label: "Intelligence Network",
+        contextDetail: thread.indicatorValue ? thread.indicatorValue : "Local → Inter-State PSI",
+        icon: Globe2,
+      },
+    ];
 
   return (
     <nav
@@ -2046,11 +2218,10 @@ export function InvestigationBreadcrumb({ currentStage }: { currentStage: Invest
                 type="button"
                 onClick={() => goTo(step.id)}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left transition-colors ${
-                  isCurrent
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left transition-colors ${isCurrent
                     ? "bg-[#102A5C] font-semibold text-white shadow-sm"
                     : "bg-[#F4F7FC] font-medium text-[#334155] hover:bg-[#E5F0FF] hover:text-[#102A5C]"
-                }`}
+                  }`}
               >
                 <Icon
                   className={`size-3.5 shrink-0 ${isCurrent ? "text-[#93C5FD]" : "text-[#1D5AC7]"}`}
@@ -2061,9 +2232,8 @@ export function InvestigationBreadcrumb({ currentStage }: { currentStage: Invest
                 </span>
                 {step.contextDetail && (
                   <span
-                    className={`hidden max-w-[165px] truncate text-[11px] sm:inline ${
-                      isCurrent ? "text-[#BFDBFE]" : "text-[#64748B]"
-                    }`}
+                    className={`hidden max-w-[165px] truncate text-[11px] sm:inline ${isCurrent ? "text-[#BFDBFE]" : "text-[#64748B]"
+                      }`}
                   >
                     · {step.contextDetail}
                   </span>
@@ -2222,13 +2392,12 @@ export function WorkflowPipelineBar({ currentStep }: { currentStep: WorkflowStep
               }}
               aria-current={isCurrent ? "step" : undefined}
               title={`Step ${step.number}: ${step.label}`}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                isCurrent
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${isCurrent
                   ? "bg-[#102A5C] font-semibold text-white"
                   : isDone
                     ? "bg-[#EFF6FF] text-[#1D4073] hover:bg-[#DCEBFE]"
                     : "bg-[#F8FAFC] text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#1E293B]"
-              }`}
+                }`}
             >
               {isDone && !isCurrent ? (
                 <CheckCircle2 className="size-3 text-[#16A34A]" aria-hidden="true" />

@@ -303,10 +303,8 @@ export function UnifiedUploadComplaintsScreen() {
   const [lossAmount, setLossAmount] = useState("185000");
   const [upiId, setUpiId] = useState("demo.sender@upi.invalid");
   const [phone, setPhone] = useState("+91 90000 00142");
-  const [domain, setDomain] = useState("portal-review.example.net");
-  const [narrative, setNarrative] = useState(
-    "Fictional complainant received a WhatsApp investment invite from +91 90000 00142 directing them to portal-review.example.net and transferred ₹1,85,000 to demo.sender@upi.invalid.",
-  );
+  const [domain, setDomain] = useState("");
+  const [narrative, setNarrative] = useState("");
   const [simulateError, setSimulateError] = useState(false);
 
   const [status, setStatus] = useState<ApiUiState>("idle");
@@ -712,10 +710,10 @@ export function UnifiedComplaintManagementScreen() {
       const matchesStatus = statusFilter === "all" || c.status === statusFilter;
       const matchesSearch =
         !term ||
-        c.id.toLowerCase().includes(term) ||
-        c.district.toLowerCase().includes(term) ||
-        c.category.toLowerCase().includes(term) ||
-        c.campaignId.toLowerCase().includes(term);
+        (c.id ?? "").toLowerCase().includes(term) ||
+        (c.district ?? "").toLowerCase().includes(term) ||
+        (c.category ?? "").toLowerCase().includes(term) ||
+        (c.campaignId ?? "").toLowerCase().includes(term);
       return matchesStatus && matchesSearch;
     });
   }, [dataset.complaints, query, statusFilter]);
@@ -887,7 +885,7 @@ export function UnifiedComplaintDetailsScreen({ complaintId }: { complaintId?: s
   const resolvedId = complaintId ?? activeComplaintId;
   const complaint =
     dataset.complaints.find((item) => item.id === resolvedId) ?? dataset.complaints[0];
-  if (!complaint) return null;
+  if (!complaint) return <EmptyWorkflowState title="Investigation Workspace" />;
 
   const linkedIndicators = getIndicatorsForComplaint(complaint.id);
   const linkedEvidence = getEvidenceForComplaint(complaint.id);
@@ -1364,6 +1362,29 @@ export function UnifiedIndicatorDetailsScreen() {
 // ============================================================================
 // STEPS 4 & 12 — INVESTIGATION WORKSPACE (CORRELATION + OFFICER VERIFICATION)
 // ============================================================================
+function EmptyWorkflowState({ title }: { title: string }) {
+  return (
+    <div className="rounded-lg border border-[#DCE4F0] bg-white p-6 text-center shadow-xs">
+      <p className="text-sm font-semibold text-[#0F2447]">{title}</p>
+      <p className="mt-1 text-xs text-[#475569]">
+        No complaints are available in the active database yet. Create or upload a complaint first to run this workflow.
+      </p>
+      <div className="mt-4 flex justify-center gap-2">
+        <Button asChild size="sm" className="bg-[#0B2046] text-white hover:bg-[#132F63]">
+          <Link to="/$screen" params={{ screen: "upload-complaints" }}>
+            Upload Complaints
+          </Link>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <Link to="/$screen" params={{ screen: "complaints" }}>
+            Complaint Management
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function UnifiedInvestigationWorkspaceScreen() {
   const {
     activeComplaint,
@@ -1383,7 +1404,7 @@ export function UnifiedInvestigationWorkspaceScreen() {
   const [verifyNote, setVerifyNote] = useState("");
   const [selectedIndId, setSelectedIndId] = useState<string | null>(null);
 
-  if (!activeComplaint) return null;
+  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
   const linkedIndicators = getIndicatorsForComplaint(activeComplaint.id);
   const linkedEvidence = getEvidenceForComplaint(activeComplaint.id);
@@ -1756,15 +1777,23 @@ export function UnifiedInvestigationWorkspaceScreen() {
 // STEP 5 — WEBSITE INVESTIGATION & DOMAIN INTELLIGENCE
 // ============================================================================
 export function UnifiedWebsiteInvestigationScreen() {
-  const { activeComplaint, runWebsiteReview } = useInvestigation();
+  const { activeComplaint, runWebsiteReview, getIndicatorsForComplaint } = useInvestigation();
+  const domainInd = activeComplaint
+    ? getIndicatorsForComplaint(activeComplaint.id).find((i) => i.nodeType === "Domain/URL")
+    : undefined;
+  const defaultDomainUrl = domainInd
+    ? domainInd.value.startsWith("http")
+      ? domainInd.value
+      : `https://${domainInd.value}`
+    : "https://portal-review.example.net/vip-desk";
   const [urlInput, setUrlInput] = useState(
-    activeComplaint?.websiteFinding?.url ?? "https://portal-review.example.net/vip-desk",
+    activeComplaint?.websiteFinding?.url ?? defaultDomainUrl,
   );
   const [simulateError, setSimulateError] = useState(false);
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
-  if (!activeComplaint) return null;
+  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
   const submitReview = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -1943,7 +1972,7 @@ export function UnifiedPaymentAnalysisScreen() {
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
-  if (!activeComplaint) return null;
+  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
   const handleRefresh = async () => {
     setStatus("loading");
@@ -2030,7 +2059,9 @@ export function UnifiedPaymentAnalysisScreen() {
                       {row.repeatedCount} case(s)
                     </TableCell>
                     <TableCell>
-                      <VerificationPill status={row.verificationStatus} />
+                      <VerificationPill
+                        status={row.verificationStatus ?? "Pending Officer Verification"}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -2059,7 +2090,7 @@ export function UnifiedRiskAnalysisScreen() {
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
-  if (!activeComplaint) return null;
+  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
   const handleCompute = async () => {
     setStatus("loading");
@@ -2489,7 +2520,7 @@ export function UnifiedReportsScreen() {
     setMessage("");
   }, [activeId]);
 
-  if (!activeComplaint) return null;
+  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
   const existingForCase = dataset.reports.find(
     (r) => r.complaintId === activeComplaint.id && r.reportType === reportType,
@@ -2519,27 +2550,599 @@ export function UnifiedReportsScreen() {
   };
 
   const downloadWord = async () => {
-    const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import("docx");
+    const {
+      AlignmentType,
+      BorderStyle,
+      Document,
+      HeadingLevel,
+      Packer,
+      Paragraph,
+      ShadingType,
+      Table,
+      TableCell,
+      TableRow,
+      TextRun,
+      WidthType,
+    } = await import("docx");
+
+    const istTimestamp =
+      new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }) + " IST";
+    const caseIndicators = dataset.indicators.filter((ind) =>
+      ind.sourceComplaintIds.includes(activeComplaint.id),
+    );
+    const caseEvidence = dataset.evidence.filter((ev) =>
+      ev.complaintIds.includes(activeComplaint.id),
+    );
+    const payments = activeComplaint.paymentFindings ?? [];
+    const riskScore = Number(
+      activeComplaint.riskAssessment?.compositeScore ??
+        (activeComplaint.riskAssessment as { score?: number } | null)?.score ??
+        0,
+    );
+    const websiteRiskScore = Number(activeComplaint.riskAssessment?.websiteRisk ?? 0);
+    const paymentRiskScore = Number(activeComplaint.riskAssessment?.paymentRisk ?? 0);
+    const riskConfidencePct = Number(activeComplaint.riskAssessment?.confidencePct ?? 0);
+    const caseAudit = dataset.auditLog.filter(
+      (entry) => entry.complaintId === activeComplaint.id || entry.target === activeComplaint.id,
+    );
+    const riskBand =
+      riskScore >= 75 ? "HIGH" : riskScore >= 40 ? "MODERATE" : riskScore > 0 ? "LOW" : "PENDING";
+
+    const headerCell = (text: string, widthPct: number) =>
+      new TableCell({
+        width: { size: widthPct, type: WidthType.PERCENTAGE },
+        shading: { fill: "0B2046", type: ShadingType.CLEAR },
+        margins: { top: 80, bottom: 80, left: 100, right: 100 },
+        children: [
+          new Paragraph({
+            children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 18, font: "Calibri" })],
+          }),
+        ],
+      });
+
+    const dataCell = (text: string, widthPct: number, bold = false, color = "0F172A") =>
+      new TableCell({
+        width: { size: widthPct, type: WidthType.PERCENTAGE },
+        margins: { top: 70, bottom: 70, left: 100, right: 100 },
+        children: [
+          new Paragraph({
+            children: [new TextRun({ text, bold, color, size: 18, font: "Calibri" })],
+          }),
+        ],
+      });
+
+    const noDataTable = (msg = "No data yet") =>
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                shading: { fill: "F8FAFC", type: ShadingType.CLEAR },
+                margins: { top: 100, bottom: 100, left: 120, right: 120 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [new TextRun({ text: msg, color: "64748B", italics: true, size: 18, font: "Calibri" })],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+    const sectionTitle = (title: string) =>
+      new Paragraph({
+        spacing: { before: 180, after: 70 },
+        heading: HeadingLevel.HEADING_2,
+        children: [new TextRun({ text: title, bold: true, color: "0B2046", size: 22, font: "Calibri" })],
+      });
+
+    const istDateOnly = new Date().toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+    const officerName = activeComplaint.assignedTo || "Investigating Officer";
+    const statusLabel = activeComplaint.verificationStatus.toLowerCase().includes("verified")
+      ? "VERIFIED"
+      : "REVIEW";
+
     const documentFile = new Document({
       sections: [
         {
+          properties: {
+            page: { margin: { top: 480, right: 500, bottom: 480, left: 500 } },
+          },
           children: [
-            new Paragraph({
-              text: `${reportType} — ${activeComplaint.id}`,
-              heading: HeadingLevel.TITLE,
-            }),
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: `Standing: ${activeComplaint.verificationStatus} · Demonstration Only`,
-                  bold: true,
+            // Navy Cover Header Banner
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              borders: {
+                top: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+                bottom: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+                left: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+                right: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+                insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+                insideVertical: { style: BorderStyle.NONE, size: 0, color: "0B2046" },
+              },
+              rows: [
+                new TableRow({
+                  children: [
+                    new TableCell({
+                      width: { size: 100, type: WidthType.PERCENTAGE },
+                      shading: { fill: "0B2046", type: ShadingType.CLEAR },
+                      margins: { top: 140, bottom: 120, left: 160, right: 160 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: "CYBER SENTINEL AI",
+                              bold: true,
+                              color: "FFFFFF",
+                              size: 32,
+                              font: "Calibri",
+                            }),
+                          ],
+                        }),
+                        new Paragraph({
+                          spacing: { before: 30 },
+                          children: [
+                            new TextRun({
+                              text: `CASE: ${activeComplaint.id} · CONFIDENTIAL`,
+                              bold: true,
+                              color: "FFFFFF",
+                              size: 18,
+                              font: "Calibri",
+                            }),
+                          ],
+                        }),
+                        new Paragraph({
+                          spacing: { before: 20 },
+                          children: [
+                            new TextRun({
+                              text: "DEMO DATA · NOT AN OFFICIAL POLICE RECORD",
+                              bold: true,
+                              color: "F59E0B",
+                              size: 15,
+                              font: "Calibri",
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
                 }),
               ],
             }),
-            ...previewText
-              .split("\n")
-              .filter(Boolean)
-              .map((line) => new Paragraph({ text: line })),
+
+            // Title & Subtitle
+            new Paragraph({
+              spacing: { before: 120, after: 20 },
+              children: [
+                new TextRun({
+                  text: reportType,
+                  bold: true,
+                  color: "0B2046",
+                  size: 34,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+            new Paragraph({
+              spacing: { after: 80 },
+              children: [
+                new TextRun({
+                  text: `${activeComplaint.category} complaint linked to ${caseIndicators.length} extracted indicator(s)`,
+                  color: "334155",
+                  size: 18,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+
+            // Metadata Strip Table
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    headerCell("Report date", 22),
+                    headerCell("Analyst", 32),
+                    headerCell("Priority", 22),
+                    headerCell("Status", 24),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell(istDateOnly, 22),
+                    dataCell(officerName, 32),
+                    dataCell(
+                      riskBand,
+                      22,
+                      true,
+                      riskBand === "HIGH" ? "B91C1C" : riskBand === "MODERATE" ? "B45309" : "15803D",
+                    ),
+                    dataCell(
+                      statusLabel,
+                      24,
+                      true,
+                      statusLabel === "VERIFIED" ? "15803D" : "B45309",
+                    ),
+                  ],
+                }),
+              ],
+            }),
+
+            // Summary: what happened?
+            sectionTitle("Summary: what happened?"),
+            new Paragraph({
+              spacing: { after: 40 },
+              children: [
+                new TextRun({
+                  text: activeComplaint.narrative || "No narrative recorded yet.",
+                  color: "0F172A",
+                  size: 18,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+            new Paragraph({
+              spacing: { after: 100 },
+              children: [
+                new TextRun({
+                  text: `District: ${activeComplaint.district} · Campaign: ${activeComplaint.campaignId || "Unassigned"} · Indicators: ${caseIndicators.length} · Loss: ${activeComplaint.loss ?? "₹0"}`,
+                  bold: true,
+                  color: "1E293B",
+                  size: 17,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+
+            // Overall Risk Score Table
+            sectionTitle(
+              `Overall risk score: ${riskScore > 0 ? `${riskScore}/100` : "Pending"} (${riskBand})`,
+            ),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    headerCell("Account behaviour", 20),
+                    headerCell("Payment pattern", 20),
+                    headerCell("Device & network", 20),
+                    headerCell("Beneficiary risk", 20),
+                    headerCell("Velocity", 20),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell(riskScore > 0 ? `${riskScore}/100` : "—", 20),
+                    dataCell(paymentRiskScore > 0 ? `${paymentRiskScore}/100` : payments.length > 0 ? "Review" : "—", 20),
+                    dataCell(websiteRiskScore > 0 ? `${websiteRiskScore}/100` : activeComplaint.websiteFinding ? "Reviewed" : "—", 20),
+                    dataCell(riskConfidencePct > 0 ? `${riskConfidencePct}%` : caseIndicators.some((i) => i.nodeType === "UPI ID") ? "Flagged" : "—", 20),
+                    dataCell("—", 20),
+                  ],
+                }),
+              ],
+            }),
+            new Paragraph({
+              spacing: { before: 70, after: 20 },
+              children: [
+                new TextRun({
+                  text: "Officer verification required before legal action",
+                  bold: true,
+                  color: "B91C1C",
+                  size: 17,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+            new Paragraph({
+              spacing: { after: 100 },
+              children: [
+                new TextRun({
+                  text: "IMMEDIATE ACTION: 1. Verify UPI beneficiary.  2. Preserve website evidence.  3. Officer approval before notice.",
+                  bold: true,
+                  color: "0F172A",
+                  size: 17,
+                  font: "Calibri",
+                }),
+              ],
+            }),
+
+            // 01 Indicators
+            sectionTitle("01 Indicators"),
+            caseIndicators.length > 0
+              ? new Table({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  rows: [
+                    new TableRow({
+                      children: [
+                        headerCell("Indicator", 22),
+                        headerCell("Detail", 40),
+                        headerCell("Source", 22),
+                        headerCell("Severity", 16),
+                      ],
+                    }),
+                    ...caseIndicators.map(
+                      (ind) =>
+                        new TableRow({
+                          children: [
+                            dataCell(ind.nodeType, 22),
+                            dataCell(ind.value, 40, true),
+                            dataCell("Complaint narrative", 22),
+                            dataCell(
+                              ind.confidence.toUpperCase(),
+                              16,
+                              true,
+                              ind.confidence === "High" ? "B91C1C" : "B45309",
+                            ),
+                          ],
+                        }),
+                    ),
+                  ],
+                })
+              : noDataTable(),
+
+            // 02 Payment Analysis
+            sectionTitle(`02 Payment Analysis (total ${activeComplaint.loss ?? "₹0"})`),
+            payments.length > 0
+              ? new Table({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  rows: [
+                    new TableRow({
+                      children: [
+                        headerCell("Date", 18),
+                        headerCell("Transaction → Beneficiary", 34),
+                        headerCell("Amount", 16),
+                        headerCell("Status", 16),
+                        headerCell("Risk", 16),
+                      ],
+                    }),
+                    ...payments.map(
+                      (p) =>
+                        new TableRow({
+                          children: [
+                            dataCell(istDateOnly, 18),
+                            dataCell(`${p.referenceType}: ${p.value}`, 34, true),
+                            dataCell(p.reportedAmount, 16),
+                            dataCell("REVIEW", 16, true, "B45309"),
+                            dataCell(riskBand, 16, true, riskBand === "HIGH" ? "B91C1C" : "B45309"),
+                          ],
+                        }),
+                    ),
+                  ],
+                })
+              : noDataTable(),
+
+            // 03 Case Details (fill in by officer)
+            sectionTitle("03 Case Details (fill in by officer)"),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                ["Police station", "District"],
+                ["FIR / CSR no.", "Date & time"],
+                ["Cyber portal ack. no.", "Sections of law"],
+                ["Complainant name", "Mobile no."],
+                ["Victim bank / A/c", "Investigating officer"],
+              ].map(
+                ([leftLabel, rightLabel]) =>
+                  new TableRow({
+                    children: [
+                      dataCell(leftLabel!, 22, true, "334155"),
+                      dataCell("", 28),
+                      dataCell(rightLabel!, 22, true, "334155"),
+                      dataCell(
+                        rightLabel === "District" ? activeComplaint.district : "",
+                        28,
+                      ),
+                    ],
+                  }),
+              ),
+            }),
+
+            // 04 Risk & Evidence
+            sectionTitle("04 Risk & Evidence"),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    headerCell("#", 8),
+                    headerCell("Risk factor", 26),
+                    headerCell("Evidence", 36),
+                    headerCell("Confidence", 15),
+                    headerCell("Impact", 15),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell("R1", 8, true),
+                    dataCell(activeComplaint.category, 26),
+                    dataCell(`${caseIndicators.length} extracted indicator(s)`, 36),
+                    dataCell(caseIndicators.length > 0 ? "Moderate" : "—", 15),
+                    dataCell(riskBand, 15, true, riskBand === "HIGH" ? "B91C1C" : "B45309"),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell("R2", 8, true),
+                    dataCell("Payment beneficiary", 26),
+                    dataCell(payments[0]?.value ?? "No data yet", 36),
+                    dataCell(payments.length > 0 ? "Review" : "—", 15),
+                    dataCell(payments.length > 0 ? "MODERATE" : "—", 15, true, "B45309"),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell("R3", 8, true),
+                    dataCell("Website review", 26),
+                    dataCell(activeComplaint.websiteFinding?.url ?? "No data yet", 36),
+                    dataCell(activeComplaint.websiteFinding ? "Simulated" : "—", 15),
+                    dataCell(activeComplaint.websiteFinding ? "HIGH" : "—", 15, true, "B91C1C"),
+                  ],
+                }),
+              ],
+            }),
+
+            // 05 Evidence & Chain of Custody
+            sectionTitle("05 Evidence & Chain of Custody"),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    headerCell("ID", 16),
+                    headerCell("Item", 32),
+                    headerCell("Collected by", 18),
+                    headerCell("Date & time", 18),
+                    headerCell("Signature", 16),
+                  ],
+                }),
+                ...(caseEvidence.length > 0
+                  ? caseEvidence.map(
+                      (ev) =>
+                        new TableRow({
+                          children: [
+                            dataCell(ev.id, 16, true),
+                            dataCell(
+                              `${ev.title}${ev.sha256 ? ` (${ev.sha256.slice(0, 10)}…)` : ""}`,
+                              32,
+                            ),
+                            dataCell("", 18),
+                            dataCell("", 18),
+                            dataCell("", 16),
+                          ],
+                        }),
+                    )
+                  : [
+                      new TableRow({
+                        children: [
+                          dataCell("—", 16),
+                          dataCell("No data yet", 32),
+                          dataCell("", 18),
+                          dataCell("", 18),
+                          dataCell("", 16),
+                        ],
+                      }),
+                    ]),
+              ],
+            }),
+
+            // 06 Timeline
+            sectionTitle("06 Timeline"),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [headerCell("Date", 22), headerCell("Event", 78)],
+                }),
+                ...(caseAudit.length > 0
+                  ? caseAudit.slice(0, 6).map(
+                      (entry) =>
+                        new TableRow({
+                          children: [
+                            dataCell(entry.time, 22),
+                            dataCell(`${entry.action} (${entry.result})`, 78),
+                          ],
+                        }),
+                    )
+                  : [
+                      new TableRow({
+                        children: [dataCell(istDateOnly, 22), dataCell("Complaint ingested", 78)],
+                      }),
+                      new TableRow({
+                        children: [
+                          dataCell(istDateOnly, 22),
+                          dataCell(
+                            `Indicators extracted (${caseIndicators.length}), cluster ${activeComplaint.campaignId || "Unassigned"}`,
+                            78,
+                          ),
+                        ],
+                      }),
+                      new TableRow({
+                        children: [
+                          dataCell(istDateOnly, 22),
+                          dataCell(
+                            `Website review: ${activeComplaint.websiteFinding ? "Completed" : "Pending"} · Payment review: ${payments.length > 0 ? "Completed" : "Pending"}`,
+                            78,
+                          ),
+                        ],
+                      }),
+                    ]),
+                new TableRow({
+                  children: [dataCell(istDateOnly, 22), dataCell(`Report generated (${istTimestamp})`, 78)],
+                }),
+                new TableRow({
+                  children: [dataCell("Next", 22, true), dataCell("Officer verification", 78)],
+                }),
+              ],
+            }),
+
+            // 07 Recommendations
+            sectionTitle("07 Recommendations"),
+            ...[
+              "☐ Verify beneficiary before freeze request",
+              "☐ Verify complainant through official channel",
+              "☐ Monitor domain and UPI indicators",
+              `☐ Review campaign ${activeComplaint.campaignId || "cluster"} links`,
+            ].map(
+              (rec) =>
+                new Paragraph({
+                  spacing: { after: 30 },
+                  children: [new TextRun({ text: rec, color: "0F172A", size: 18, font: "Calibri" })],
+                }),
+            ),
+
+            // Sign-off (3-column table)
+            sectionTitle("Sign-off"),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    headerCell("Analyst", 33),
+                    headerCell("Investigating Officer", 34),
+                    headerCell("Supervising Officer", 33),
+                  ],
+                }),
+                new TableRow({
+                  children: [
+                    dataCell("Name:\n\nSignature:\n\nDate:", 33),
+                    dataCell("Name:\n\nSignature:\n\nDate:", 34),
+                    dataCell("Name:\n\nSignature:\n\nDate:", 33),
+                  ],
+                }),
+              ],
+            }),
+
+            // Footer Note
+            new Paragraph({
+              spacing: { before: 100 },
+              children: [
+                new TextRun({
+                  text: `Based on data as of ${istTimestamp}. AI analysis is an investigation aid and must be verified by the officer.`,
+                  italics: true,
+                  color: "475569",
+                  size: 15,
+                  font: "Calibri",
+                }),
+              ],
+            }),
           ],
         },
       ],
@@ -2551,7 +3154,7 @@ export function UnifiedReportsScreen() {
     anchor.download = `${activeComplaint.id}-investigation-report-demo.docx`;
     anchor.click();
     URL.revokeObjectURL(url);
-    toast.success("Downloaded synthetic DOCX report.");
+    toast.success("Downloaded structured DOCX report.");
   };
 
   return (
@@ -2723,12 +3326,358 @@ export function UnifiedReportsScreen() {
                   "Draft — Requires Authorized Human & Legal Review (no automated notice sending)"}
               </div>
             </div>
-            <pre
-              aria-label="Generated report preview"
-              className="max-h-[460px] overflow-auto whitespace-pre-wrap rounded-md border bg-[#FAFBFD] p-4 font-mono text-xs leading-5 text-[#0F1E3A]"
-            >
-              {previewText}
-            </pre>
+            {(() => {
+              const caseIndicators = dataset.indicators.filter((ind) =>
+                ind.sourceComplaintIds.includes(activeComplaint.id),
+              );
+              const caseEvidence = dataset.evidence.filter((ev) =>
+                ev.complaintIds.includes(activeComplaint.id),
+              );
+              const riskScore = Number(
+                activeComplaint.riskAssessment?.compositeScore ??
+                  (activeComplaint.riskAssessment as { score?: number } | null)?.score ??
+                  0,
+              );
+              const riskBand =
+                riskScore >= 75
+                  ? "HIGH"
+                  : riskScore >= 40
+                    ? "MODERATE"
+                    : riskScore > 0
+                      ? "LOW"
+                      : "PENDING";
+              const riskColor =
+                riskBand === "HIGH"
+                  ? "text-[#DC2626] border-[#FCA5A5] bg-[#FEF2F2]"
+                  : riskBand === "MODERATE"
+                    ? "text-[#D97706] border-[#FCD34D] bg-[#FFFBEB]"
+                    : riskBand === "LOW"
+                      ? "text-[#15803D] border-[#86EFAC] bg-[#F0FDF4]"
+                      : "text-[#475569] border-[#CBD5E1] bg-[#F8FAFC]";
+              const istNow =
+                new Date().toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                }) + " IST";
+              const payments = activeComplaint.paymentFindings ?? [];
+              return (
+                <div className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-white shadow-sm">
+                  {/* Cover Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0B2046] px-5 py-4 text-white">
+                    <div className="flex items-center gap-3">
+                      <div className="grid size-9 place-items-center rounded-md border border-white/25 bg-[#13294B]">
+                        <ShieldCheck className="size-5 text-[#FACC15]" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold tracking-wider">CYBER SENTINEL AI</p>
+                        <p className="text-[10px] tracking-[0.12em] text-[#B9CEEE]">
+                          INTELLIGENCE · INVESTIGATION · PROTECTION
+                        </p>
+                      </div>
+                    </div>
+                    <div className="rounded-md border border-white/25 bg-[#13294B] px-3 py-1.5 text-right">
+                      <p className="text-[9px] uppercase tracking-wider text-[#B9CEEE]">Case Ref</p>
+                      <p className="font-mono text-sm font-bold">{activeComplaint.id}</p>
+                      <p className="text-[9px] text-[#FCA5A5]">● CONFIDENTIAL · DEMO</p>
+                    </div>
+                  </div>
+
+                  {/* Title & Metadata Strip */}
+                  <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+                          {activeComplaint.category} · Digital Investigation
+                        </p>
+                        <h3 className="mt-0.5 text-xl font-bold text-[#0B2046]">
+                          {reportType}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        <div>
+                          <p className="text-[9px] uppercase text-[#64748B]">Report Date</p>
+                          <p className="font-semibold text-[#0F172A]">{istNow}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase text-[#64748B]">District</p>
+                          <p className="font-semibold text-[#0F172A]">{activeComplaint.district}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase text-[#64748B]">Loss</p>
+                          <p className="font-semibold text-[#0F172A] tabular-nums">
+                            {activeComplaint.loss ?? "₹0"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase text-[#64748B]">Risk</p>
+                          <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${riskColor}`}>
+                            {riskBand}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 p-5">
+                    {/* Executive Summary + Risk Score */}
+                    <div className="grid gap-4 md:grid-cols-[1.35fr_0.65fr]">
+                      <div className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#0B2046]">
+                          Executive Summary
+                        </p>
+                        <p className="mt-1.5 text-xs leading-5 text-[#334155]">
+                          {activeComplaint.narrative || "No narrative recorded yet."}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px]">
+                          <span className="rounded border border-[#BFDBFE] bg-white px-2 py-0.5 font-medium text-[#1E3A8A]">
+                            Cluster: {activeComplaint.campaignId || "CL-UNASSIGNED"}
+                          </span>
+                          <span className="rounded border border-[#BFDBFE] bg-white px-2 py-0.5 font-medium text-[#1E3A8A]">
+                            Indicators: {caseIndicators.length}
+                          </span>
+                          <span className="rounded border border-[#BFDBFE] bg-white px-2 py-0.5 font-medium text-[#1E3A8A]">
+                            Evidence: {caseEvidence.length}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 rounded-md border border-[#E2E8F0] bg-[#FAFBFD] p-4">
+                        <svg viewBox="0 0 100 100" className="size-24 shrink-0" aria-label="Risk score gauge">
+                          <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="10" />
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r="40"
+                            fill="none"
+                            stroke={
+                              riskBand === "HIGH"
+                                ? "#DC2626"
+                                : riskBand === "MODERATE"
+                                  ? "#D97706"
+                                  : riskBand === "LOW"
+                                    ? "#16A34A"
+                                    : "#94A3B8"
+                            }
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={`${(Math.min(100, Math.max(0, riskScore)) / 100) * 251.2} 251.2`}
+                            transform="rotate(-90 50 50)"
+                          />
+                          <text x="50" y="48" textAnchor="middle" className="fill-[#0B2046] text-[22px] font-extrabold">
+                            {riskScore > 0 ? riskScore : "—"}
+                          </text>
+                          <text x="50" y="62" textAnchor="middle" className="fill-[#64748B] text-[9px] font-bold">
+                            {riskBand}
+                          </text>
+                        </svg>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+                            Overall Risk Score
+                          </p>
+                          <p className="text-xs font-semibold text-[#0F172A]">
+                            {riskScore > 0 ? `${riskScore} / 100` : "Not computed yet"}
+                          </p>
+                          <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${riskColor}`}>
+                            {riskBand}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 01 Indicators + 02 Payment Analysis */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="rounded-md border border-[#E2E8F0]">
+                        <div className="flex items-center gap-2 border-b bg-[#F8FAFC] px-3 py-2">
+                          <span className="rounded bg-[#0B2046] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            01
+                          </span>
+                          <span className="text-xs font-bold text-[#0B2046]">Indicators</span>
+                        </div>
+                        {caseIndicators.length > 0 ? (
+                          <div className="divide-y text-xs">
+                            {caseIndicators.map((ind) => (
+                              <div key={ind.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-[#0F172A]">{ind.value}</p>
+                                  <p className="text-[10.5px] text-[#64748B]">{ind.nodeType}</p>
+                                </div>
+                                <span className="shrink-0 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#334155]">
+                                  {ind.confidence}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="px-3 py-4 text-center text-xs text-[#64748B]">No data yet</p>
+                        )}
+                      </div>
+
+                      <div className="rounded-md border border-[#E2E8F0]">
+                        <div className="flex items-center gap-2 border-b bg-[#F8FAFC] px-3 py-2">
+                          <span className="rounded bg-[#0B2046] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            02
+                          </span>
+                          <span className="text-xs font-bold text-[#0B2046]">Payment Analysis</span>
+                        </div>
+                        {payments.length > 0 ? (
+                          <div className="divide-y text-xs">
+                            {payments.map((p) => (
+                              <div key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-[#0F172A]">{p.value}</p>
+                                  <p className="text-[10.5px] text-[#64748B]">{p.gatewayName}</p>
+                                </div>
+                                <span className="shrink-0 font-semibold text-[#0F172A] tabular-nums">
+                                  {p.reportedAmount}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="px-3 py-4 text-center text-xs text-[#64748B]">No data yet</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 03 Evidence Index */}
+                    <div className="rounded-md border border-[#E2E8F0]">
+                      <div className="flex items-center justify-between border-b bg-[#F8FAFC] px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-[#0B2046] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            03
+                          </span>
+                          <span className="text-xs font-bold text-[#0B2046]">Evidence Index</span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-[#15803D]">
+                          SHA-256 Chain of Custody
+                        </span>
+                      </div>
+                      {caseEvidence.length > 0 ? (
+                        <div className="divide-y text-xs">
+                          {caseEvidence.map((ev) => (
+                            <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#0F172A]">
+                                  {ev.id} · {ev.title}
+                                </p>
+                                <p className="font-mono text-[10px] text-[#64748B]">
+                                  SHA-256: {ev.sha256 ? `${ev.sha256.slice(0, 18)}…${ev.sha256.slice(-8)}` : "Pending"}
+                                </p>
+                              </div>
+                              <VerificationPill status={ev.verificationStatus} />
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="px-3 py-4 text-center text-xs text-[#64748B]">No data yet</p>
+                      )}
+                    </div>
+
+                    {/* 04 Website Review + 05 Timeline */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="rounded-md border border-[#E2E8F0]">
+                        <div className="flex items-center gap-2 border-b bg-[#F8FAFC] px-3 py-2">
+                          <span className="rounded bg-[#0B2046] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            04
+                          </span>
+                          <span className="text-xs font-bold text-[#0B2046]">Website Review</span>
+                        </div>
+                        {activeComplaint.websiteFinding ? (
+                          <div className="space-y-1 p-3 text-xs">
+                            <p className="font-semibold text-[#0F172A] break-all">
+                              {activeComplaint.websiteFinding.url}
+                            </p>
+                            <p className="text-[11px] text-[#475569]">
+                              Domain: {activeComplaint.websiteFinding.domain} · SSL:{" "}
+                              {activeComplaint.websiteFinding.sslStatus} · Score:{" "}
+                              <strong>
+                                {activeComplaint.riskAssessment?.websiteRisk != null
+                                  ? `${activeComplaint.riskAssessment.websiteRisk}/100`
+                                  : "Pending"}
+                              </strong>
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="px-3 py-4 text-center text-xs text-[#64748B]">No data yet</p>
+                        )}
+                      </div>
+
+                      <div className="rounded-md border border-[#E2E8F0]">
+                        <div className="flex items-center gap-2 border-b bg-[#F8FAFC] px-3 py-2">
+                          <span className="rounded bg-[#0B2046] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            05
+                          </span>
+                          <span className="text-xs font-bold text-[#0B2046]">Timeline</span>
+                        </div>
+                        {(() => {
+                          const caseAud = dataset.auditLog.filter(
+                            (a) => a.complaintId === activeComplaint.id || a.target === activeComplaint.id,
+                          );
+                          return caseAud.length > 0 ? (
+                            <div className="divide-y text-xs">
+                              {caseAud.slice(0, 5).map((a) => (
+                                <div key={a.id} className="px-3 py-2">
+                                  <p className="font-semibold text-[#0F172A]">{a.action}</p>
+                                  <p className="text-[10px] text-[#64748B]">{a.time}</p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="px-3 py-4 text-center text-xs text-[#64748B]">No data yet</p>
+                          );
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Officer Verification Sign-off */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="rounded-md border border-[#E2E8F0] bg-[#FAFBFD] p-3 text-xs">
+                        <p className="font-bold text-[#0B2046]">Officer Verification Status</p>
+                        <div className="mt-1.5">
+                          <VerificationPill status={activeComplaint.verificationStatus} />
+                        </div>
+                        <p className="mt-2 text-[11px] text-[#64748B]">
+                          All technical and behavioural relationships are investigative leads only and require independent officer verification.
+                        </p>
+                      </div>
+                      <div className="rounded-md bg-[#0B2046] p-3 text-xs text-white">
+                        <p className="text-[10px] uppercase tracking-wider text-[#B9CEEE]">
+                          Legal Review &amp; Sign-Off
+                        </p>
+                        <p className="mt-1 font-semibold">
+                          Draft — Authorized Human Review Required
+                        </p>
+                        <p className="mt-1 text-[10.5px] text-[#CBD5E1]">
+                          Report ID: {existingForCase?.id ?? "Pending generation"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-2 text-[10px] text-[#64748B]">
+                    <span>CYBER SENTINEL AI · Synthetic demo data for illustration only</span>
+                    <span>{istNow} · Page 1 of 1</span>
+                  </div>
+                </div>
+              );
+            })()}
+            <details className="rounded-md border border-[#E2E8F0] bg-[#FAFBFD]">
+              <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-[#475569]">
+                View raw plain-text report (TXT export source)
+              </summary>
+              <pre
+                aria-label="Generated report preview"
+                className="max-h-[300px] overflow-auto whitespace-pre-wrap border-t p-4 font-mono text-xs leading-5 text-[#0F1E3A]"
+              >
+                {previewText}
+              </pre>
+            </details>
           </CardContent>
         </Card>
       </div>

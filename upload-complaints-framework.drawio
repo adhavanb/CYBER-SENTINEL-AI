@@ -1,0 +1,132 @@
+<mxfile host="65bd71144e">
+    <diagram id="upload-complaints-flow" name="Upload Complaints Framework">
+        <mxGraphModel dx="1924" dy="1118" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" value="CYBER SENTINEL AI — Upload Complaints Framework (/upload-complaints)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B2046;strokeColor=#1E3A8A;fontColor=#FFFFFF;fontSize=16;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="20" width="1320" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="lane1" value="1. OFFICER INPUT (/upload-complaints)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontColor=#0B2046;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="-20" y="95" width="230" height="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="in_single" value="Single Complaint Form&#10;(District, Category, LossINR,&#10;UPI, Phone, Domain, Narrative)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontSize=11;fontColor=#0F172A;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="140" width="190" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="in_bulk" value="Bulk CSV / XLSX Upload&#10;CaseRef, ReportingDistrict,&#10;ScamCategory, LossINR,&#10;CaseSummary, UPIHandle,&#10;ContactPhone, PortalDomain,&#10;EmailRef" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontSize=11;fontColor=#0F172A;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="245" width="190" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="lane2" value="2. FRONTEND PARSING &amp; VALIDATION" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontColor=#0B2046;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="310" y="95" width="250" height="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="fe_parse" value="&lt;b&gt;complaint-importer.ts&lt;br&gt;• Strip UTF-8 BOM (\\uFEFF)&lt;br&gt;• RFC-4180 CSV / XLSX parse&lt;br&gt;• Quoted commas &amp;amp; whitespace&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;align=left;spacingLeft=10;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="140" width="210" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="fe_map" value="suggestColumnMapping()&#10;• /^case.?ref$/ -&gt; complaintId&#10;• ReportingDistrict -&gt; district&#10;• LossINR -&gt; numeric (never NaN)&#10;• CaseSummary -&gt; narrative" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0050ef;strokeColor=#001DBC;fontSize=11;align=left;spacingLeft=10;fontColor=#ffffff;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="235" width="210" height="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="fe_dedup" value="Preview &amp; Deduplication&#10;valid | skippedDuplicate | invalid" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;fontStyle=1;fontColor=#92400E;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="325" width="210" height="45" as="geometry"/>
+                </mxCell>
+                <mxCell id="lane3" value="3. FASTAPI BACKEND (127.0.0.1:8001)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontColor=#0B2046;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="600" y="95" width="260" height="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="be_auth" value="JWT Auth Guard&#10;Authorization: Bearer &lt;token&gt;&#10;Roles: admin | approver | investigator" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;fontSize=11;fontColor=#7F1D1D;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="140" width="220" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="be_api" value="Endpoints (complaints.py)&#10;• POST /api/v1/complaints&#10;• POST /api/v1/complaints/bulk-import-file&#10;• map_row_to_draft_dict() (analytics.py)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0050ef;strokeColor=#001DBC;fontSize=11;align=left;spacingLeft=10;fontColor=#ffffff;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="212" width="220" height="75" as="geometry"/>
+                </mxCell>
+                <mxCell id="be_ext" value="Indicator Extraction &amp; Correlation&#10;Columns + CaseSummary text (deduped)&#10;UPI • Phone • Domain • Email" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;fontSize=11;fontColor=#14532D;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="300" width="220" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="lane4" value="4. POSTGRESQL DB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontColor=#0B2046;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="900" y="95" width="200" height="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_main" value="cyber_sentinel_test&#10;• complaints&#10;• indicators&#10;• evidence_items&#10;• audit_logs (IST)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#E0E7FF;strokeColor=#3730A3;fontSize=11;fontStyle=1;fontColor=#1E1B4B;" parent="1" vertex="1">
+                    <mxGeometry x="920" y="155" width="160" height="170" as="geometry"/>
+                </mxCell>
+                <mxCell id="lane5" value="5. RESULT &amp; HYDRATION" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontColor=#0B2046;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="1140" y="95" width="220" height="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="res_box" value="Import Result UI&#10;• importedIds&#10;• skippedDuplicates&#10;• invalidRejected + reasons&#10;• totalExtracted" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0050ef;strokeColor=#001DBC;fontSize=11;align=left;spacingLeft=10;fontColor=#ffffff;" parent="1" vertex="1">
+                    <mxGeometry x="1160" y="140" width="180" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="hyd_box" value="InvestigationProvider&#10;Auto-hydrates on login /&#10;refresh from GET APIs&#10;(complaints, indicators,&#10;evidence, reports, audit,&#10;fraud-network)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontSize=11;fontColor=#0F172A;" parent="1" vertex="1">
+                    <mxGeometry x="1160" y="260" width="180" height="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="down_bar" value="6. DOWNSTREAM INVESTIGATION SCREENS (All fed by persisted CaseRef / Backend UUID)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B2046;strokeColor=#1E3A8A;fontColor=#FFFFFF;fontSize=12;fontStyle=1;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="430" width="1320" height="115" as="geometry"/>
+                </mxCell>
+                <mxCell id="ds1" value="Complaint Management&#10;(Search by CaseRef)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=11;fontStyle=1;fontColor=#0B2046;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="472" width="190" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="2" style="edgeStyle=none;html=1;fillColor=#0050ef;strokeColor=#001DBC;" parent="1" source="ds2" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="250" y="670" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="ds2" value="Extracted Indicators&#10;(UPI • Phone • Domain • Email)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=11;fontStyle=1;fontColor=#0B2046;" parent="1" vertex="1">
+                    <mxGeometry x="275" y="472" width="200" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="ds3" value="Fraud Network Graph&#10;(SHARED_UPI / HOSTING&#10;e.g. 0501 &lt;-&gt; 0503)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;fontStyle=1;fontColor=#14532D;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="472" width="200" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="ds4" value="Workspace • Website •&#10;Payment • Risk Analysis" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=11;fontStyle=1;fontColor=#0B2046;" parent="1" vertex="1">
+                    <mxGeometry x="725" y="472" width="195" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="ds5" value="Evidence &amp; Chain of Custody&#10;(SHA-256 Hash)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=11;fontStyle=1;fontColor=#0B2046;" parent="1" vertex="1">
+                    <mxGeometry x="945" y="472" width="195" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="ds6" value="Reports &amp; Notices&#10;(DOCX / PDF / TXT · IST)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=11;fontStyle=1;fontColor=#0B2046;" parent="1" vertex="1">
+                    <mxGeometry x="1160" y="472" width="180" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#1D4ED8;strokeWidth=2;" parent="1" source="in_single" target="be_auth" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="290" y="180"/>
+                            <mxPoint x="290" y="118"/>
+                            <mxPoint x="580" y="118"/>
+                            <mxPoint x="580" y="169"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#1D4ED8;strokeWidth=2;" parent="1" source="in_bulk" target="fe_parse" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#334155;strokeWidth=2;" parent="1" source="fe_parse" target="fe_map" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#334155;strokeWidth=2;" parent="1" source="fe_map" target="fe_dedup" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#D97706;strokeWidth=2;" parent="1" source="fe_dedup" target="be_auth" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#DC2626;strokeWidth=2;" parent="1" source="be_auth" target="be_api" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#1E3A8A;strokeWidth=2;" parent="1" source="be_api" target="be_ext" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#16A34A;strokeWidth=2;" parent="1" source="be_ext" target="db_main" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#3730A3;strokeWidth=2;" parent="1" source="db_main" target="res_box" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#3730A3;strokeWidth=2;" parent="1" source="db_main" target="hyd_box" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#0B2046;strokeWidth=2;" parent="1" source="hyd_box" target="down_bar" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1250" y="405"/>
+                            <mxPoint x="700" y="405"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

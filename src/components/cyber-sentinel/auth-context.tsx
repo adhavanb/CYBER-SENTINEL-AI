@@ -162,10 +162,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [markAuthenticationRequired]);
 
   useEffect(() => {
-    if (runtime.isLiveBackend) {
-      void retryConnection();
-    }
-  }, [retryConnection, runtime.isLiveBackend]);
+    if (!runtime.isLiveBackend) return;
+    let cancelled = false;
+    (async () => {
+      const token = (await import("@/lib/investigation-api")).getApiAccessToken();
+      if (token && !isAuthenticated) {
+        const me = await investigationApi.checkBackendHealth();
+        if (!cancelled && me.ok) {
+          // Validate stored session token against GET /api/v1/auth/me
+          try {
+            const resp = await fetch(`${runtime.apiBaseUrl}/api/v1/auth/me`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (resp.ok) {
+              const raw = (await resp.json()) as {
+                id: string;
+                email: string;
+                full_name?: string;
+                name?: string;
+                role: OfficerProfile["role"];
+                badge_number?: string | null;
+                badgeNumber?: string;
+                district?: string;
+                unit?: string;
+              };
+              if (!cancelled && raw?.id) {
+                setOfficer({
+                  id: raw.id,
+                  email: raw.email,
+                  name: raw.name ?? raw.full_name ?? raw.email,
+                  role: raw.role,
+                  designation: raw.role,
+                  badgeNumber: raw.badgeNumber ?? raw.badge_number ?? "TN-CCW",
+                  district: raw.district ?? "Chennai",
+                  unit: raw.unit ?? "Cyber Crime Wing",
+                  sourceMode: "FASTAPI_BACKEND",
+                });
+                setIsAuthenticated(true);
+                setConnectionStatus("Backend Connected");
+                setConnectionDetail(
+                  `Session restored for ${raw.name ?? raw.full_name ?? raw.email} (${runtime.apiBaseUrl})`,
+                );
+                return;
+              }
+            } else if (resp.status === 401) {
+              setApiAccessToken(null);
+            }
+          } catch {
+            // Fall through to retryConnection
+          }
+        }
+      }
+      if (!cancelled) {
+        void retryConnection();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, retryConnection, runtime.apiBaseUrl, runtime.isLiveBackend]);
 
   const signIn = useCallback(
     async (params: {

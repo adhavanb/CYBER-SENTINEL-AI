@@ -89,6 +89,7 @@ import { InteractiveNetwork } from "@/components/cyber-sentinel/interactive-netw
 import { BehaviouralSimilarityGraph } from "@/components/cyber-sentinel/behavioural-similarity-graph";
 import { IntelligenceNetworkGraph } from "@/components/cyber-sentinel/intelligence-network-graph";
 import { OfficerLoginScreen } from "@/components/cyber-sentinel/officer-login-screen";
+import { useAuth } from "@/components/cyber-sentinel/auth-context";
 import { useInvestigation } from "@/components/cyber-sentinel/investigation-context";
 import { summarizeDashboardMetrics, SYNTHETIC_DEMO_BANNER } from "@/lib/investigation-model";
 import {
@@ -243,6 +244,11 @@ function DataTableScreen({
   action?: { label: string; onClick: () => void };
 }) {
   const [query, setQuery] = useState("");
+  const [selectedArticle, setSelectedArticle] = useState<{
+    title: string;
+    category: string;
+    text: string;
+  } | null>(null);
   const [filterValue, setFilterValue] = useState("all");
   const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState(columns[0]?.key ?? "");
@@ -523,7 +529,7 @@ function DomainIntelligence() {
   const screen = getScreenDefinition("domain-intelligence");
   const { activeComplaint } = useInvestigation();
   const [domain, setDomain] = useState(
-    activeComplaint?.websiteFinding?.domain ?? "portal-review.example.net",
+    activeComplaint?.websiteFinding?.domain ?? "",
   );
   const [searched, setSearched] = useState(false);
   if (!screen) return null;
@@ -533,7 +539,7 @@ function DomainIntelligence() {
   const exportDomainSummary = () => {
     const payload = {
       banner: SYNTHETIC_DEMO_BANNER,
-      complaintId: activeComplaint?.id ?? "DEMO-CC-0481",
+      complaintId: activeComplaint?.id ?? "UNASSIGNED",
       domain,
       registrar: activeFinding?.registrar ?? "Sample Registrar Ltd. (Demo)",
       ipAddress: activeFinding?.ipAddress ?? "192.0.2.41",
@@ -744,10 +750,18 @@ function MonitoringAlerts() {
           { key: "owner", label: "Assigned officer" },
         ]}
         metrics={[
-          { label: "Monitored domains", value: "128", icon: Globe },
-          { label: "High severity", value: "4", icon: ShieldAlert },
-          { label: "DNS changes", value: "7", icon: Activity },
-          { label: "Last check", value: "2 min ago", icon: Clock3 },
+          { label: "Monitored domains", value: String(rows.length), icon: Globe },
+          {
+            label: "High severity",
+            value: String(rows.filter((r) => String(r["severity"] ?? "").toLowerCase() === "high").length),
+            icon: ShieldAlert,
+          },
+          {
+            label: "DNS changes",
+            value: String(rows.filter((r) => String(r["status"] ?? "").toLowerCase().includes("dns")).length),
+            icon: Activity,
+          },
+          { label: "Last check", value: rows[0]?.["lastChecked"] ? String(rows[0]["lastChecked"]) : "—", icon: Clock3 },
         ]}
         action={{ label: "Monitor domain", onClick: () => setOpen(true) }}
       />
@@ -979,7 +993,26 @@ function DistrictAnalytics() {
 
 function UserManagement() {
   const screen = getScreenDefinition("user-management");
-  const [users, setUsers] = useState(rowsFrom(officers));
+  const { officer } = useAuth();
+  const [users, setUsers] = useState(() => {
+    const base = rowsFrom(officers);
+    if (
+      officer &&
+      !base.some((u) => String(u["name"] ?? "").toLowerCase() === officer.name.toLowerCase())
+    ) {
+      return [
+        {
+          name: `${officer.name} (${officer.badgeNumber})`,
+          unit: officer.unit,
+          role: officer.role,
+          status: "Active",
+          lastActive: "Now",
+        },
+        ...base,
+      ];
+    }
+    return base;
+  });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("");
@@ -1010,10 +1043,22 @@ function UserManagement() {
           { key: "lastActive", label: "Last active" },
         ]}
         metrics={[
-          { label: "Total users", value: "87", icon: Users },
-          { label: "Active today", value: "64", icon: Activity },
-          { label: "Pending invitations", value: "12", icon: Mail },
-          { label: "Roles configured", value: "5", icon: LockKeyhole },
+          { label: "Total users", value: String(users.length), icon: Users },
+          {
+            label: "Active",
+            value: String(users.filter((u) => String(u["status"] ?? "").toLowerCase() === "active").length),
+            icon: Activity,
+          },
+          {
+            label: "Invited",
+            value: String(users.filter((u) => String(u["status"] ?? "").toLowerCase() === "invited").length),
+            icon: Mail,
+          },
+          {
+            label: "Roles configured",
+            value: String(new Set(users.map((u) => String(u["role"] ?? ""))).size),
+            icon: LockKeyhole,
+          },
         ]}
         action={{ label: "Add officer", onClick: () => setOpen(true) }}
       />
@@ -1261,8 +1306,8 @@ function SystemSettings() {
             <div className="rounded-sm border bg-muted/30 p-3">
               <p className="text-sm font-semibold">Session behavior</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                No authentication, case records, or settings are sent to a server in this
-                frontend-only prototype.
+                Preferences are stored locally in the browser session; authentication and complaint
+                records use the configured FastAPI backend when connected.
               </p>
             </div>
           </CardContent>
@@ -1292,11 +1337,13 @@ function SystemSettings() {
 
 function SystemHealth() {
   const screen = getScreenDefinition("system-health");
+  const { runtime, connectionStatus, lastCheckedAt, retryConnection } = useAuth();
   const [refreshedAt, setRefreshedAt] = useState("Just now");
   if (!screen) return null;
   const refresh = () => {
-    setRefreshedAt(new Date().toLocaleTimeString());
-    toast.success("Local prototype status refreshed.");
+    void retryConnection();
+    setRefreshedAt(new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST");
+    toast.success("Service health status refreshed.");
   };
   return (
     <div className="space-y-5">
@@ -1310,10 +1357,18 @@ function SystemHealth() {
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { title: "Application shell", status: "Operational", detail: "Local preview" },
-          { title: "Mock data services", status: "Operational", detail: "Browser memory" },
-          { title: "Authentication", status: "Simulated", detail: "No backend connected" },
-          { title: "External lookups", status: "Disabled", detail: "No outbound requests" },
+          { title: "Application shell", status: "Operational", detail: "Frontend SPA active" },
+          {
+            title: "FastAPI backend",
+            status: connectionStatus === "Backend Connected" ? "Operational" : connectionStatus,
+            detail: runtime.isLiveBackend ? runtime.apiBaseUrl : "Synthetic Demo Mode",
+          },
+          {
+            title: "Authentication",
+            status: runtime.isLiveBackend ? "JWT Active" : "Simulated",
+            detail: runtime.isLiveBackend ? "Session validated via /auth/me" : "No backend connected",
+          },
+          { title: "External lookups", status: "Disabled", detail: "Sandbox/SSRF protected" },
         ].map((item) => (
           <Card key={item.title} className="rounded-md shadow-none">
             <CardContent className="p-4">
@@ -1359,10 +1414,11 @@ function SystemHealth() {
           </CardHeader>
           <CardContent className="space-y-3 text-xs leading-5 text-muted-foreground">
             <p>
-              This is a self-contained frontend demonstration. There is no live API, database,
-              authentication provider, scheduler, or external intelligence lookup.
+              {runtime.isLiveBackend
+                ? `Connected to FastAPI backend (${runtime.apiBaseUrl}) with JWT session validation via /api/v1/auth/me. External internet lookups remain sandboxed and SSRF-protected.`
+                : "Running in Synthetic Demo Mode. Configure VITE_API_BASE_URL to connect a FastAPI backend, database, and JWT authentication."}
             </p>
-            <p>All status values refer to the current browser preview only.</p>
+            <p>All investigation leads require independent officer verification before action.</p>
             <Link
               to="/$screen"
               params={{ screen: "help" }}
@@ -1386,19 +1442,19 @@ function Notifications() {
     {
       id: "alert-1",
       title: "Website content changed",
-      detail: "portal-review.example.net · High severity · 11 min ago",
+      detail: "Flagged domain status updated · awaiting officer review",
       type: "Monitoring",
     },
     {
       id: "alert-2",
       title: "New complaint assigned",
-      detail: "DEMO-CC-0481 · 35 min ago",
+      detail: "Recent complaint record · awaiting officer review",
       type: "Complaint",
     },
     {
       id: "alert-3",
       title: "Evidence review pending",
-      detail: "EVD-DEMO-141 · 1 hr ago",
+      detail: "Evidence artifact · SHA-256 verification pending",
       type: "Evidence",
     },
     {
@@ -1493,6 +1549,11 @@ function Notifications() {
 function HelpGuide() {
   const screen = getScreenDefinition("help");
   const [query, setQuery] = useState("");
+  const [selectedArticle, setSelectedArticle] = useState<{
+    title: string;
+    category: string;
+    text: string;
+  } | null>(null);
   if (!screen) return null;
   const articles = [
     {
@@ -1564,7 +1625,7 @@ function HelpGuide() {
               <Button
                 variant="link"
                 className="mt-2 h-auto px-0"
-                onClick={() => toast.info(`${article.title} guide opened.`)}
+                onClick={() => setSelectedArticle(article)}
               >
                 Read guide <ArrowRight />
               </Button>
@@ -1572,6 +1633,25 @@ function HelpGuide() {
           </Card>
         ))}
       </div>
+      <Dialog
+        open={selectedArticle !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedArticle(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedArticle?.title}</DialogTitle>
+            <DialogDescription>{selectedArticle?.category}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm leading-6 text-muted-foreground">{selectedArticle?.text}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedArticle(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {visibleArticles.length === 0 && (
         <p className="rounded-md border bg-card p-6 text-center text-sm text-muted-foreground">
           No guide topics match your search.

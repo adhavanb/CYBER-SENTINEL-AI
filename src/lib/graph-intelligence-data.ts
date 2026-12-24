@@ -22,7 +22,8 @@ export type FraudGraphEdgeType =
   | "SHARED_IP"
   | "SHARED_HOSTING"
   | "SHARED_GATEWAY"
-  | "SAME_SSL_CERT";
+  | "SAME_SSL_CERT"
+  | "SHARED_EMAIL";
 
 export type FraudGraphCampaign = {
   id: string;

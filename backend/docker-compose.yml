@@ -1,0 +1,119 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cyber-sentinel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cyber_sentinel}
+      POSTGRES_USER: ${POSTGRES_USER:-cyber_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in backend/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - cyber_sentinel_pgdata:/var/lib/postgresql/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cyber_user} -d ${POSTGRES_DB:-cyber_sentinel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  egress-proxy:
+    build:
+      context: ./sandbox
+      dockerfile: Dockerfile.proxy
+    container_name: cyber-sentinel-egress-proxy
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 64
+    networks:
+      - sandbox_internal
+      - egress_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 3128), 2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  sandbox:
+    build:
+      context: ./sandbox
+      dockerfile: Dockerfile
+    container_name: cyber-sentinel-sandbox
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: "1.0"
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    environment:
+      SANDBOX_AUTH_TOKEN: ${SANDBOX_AUTH_TOKEN:-dev-sandbox-token-2026}
+      HTTP_PROXY: http://egress-proxy:3128
+      HTTPS_PROXY: http://egress-proxy:3128
+      NO_PROXY: 127.0.0.1,localhost
+    networks:
+      - sandbox_internal
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cyber-sentinel-fastapi
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cyber_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cyber_sentinel}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      SANDBOX_WORKER_URL: http://cyber-sentinel-sandbox:8090
+      SANDBOX_AUTH_TOKEN: ${SANDBOX_AUTH_TOKEN:-dev-sandbox-token-2026}
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - default
+      - sandbox_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sandbox:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  sandbox_internal:
+    internal: true
+  egress_net:
+
+volumes:
+  cyber_sentinel_pgdata:
+    name: cyber_sentinel_pgdata

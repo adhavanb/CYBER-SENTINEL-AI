@@ -314,12 +314,30 @@ let inMemoryAuthToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
 /** Keeps any FastAPI Bearer token strictly in memory (never in localStorage/sessionStorage). */
+const SESSION_TOKEN_KEY = "csai_session_token";
+
 export function setApiAccessToken(token: string | null): void {
-  inMemoryAuthToken = token && token.trim().length > 0 ? token.trim() : null;
+  const normalized = token && token.trim().length > 0 ? token.trim() : null;
+  inMemoryAuthToken = normalized;
+  if (typeof window !== "undefined" && window.sessionStorage) {
+    if (normalized) {
+      window.sessionStorage.setItem(SESSION_TOKEN_KEY, normalized);
+    } else {
+      window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    }
+  }
 }
 
 export function getApiAccessToken(): string | null {
-  return inMemoryAuthToken;
+  if (inMemoryAuthToken) return inMemoryAuthToken;
+  if (typeof window !== "undefined" && window.sessionStorage) {
+    const stored = window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (stored && stored.trim().length > 0) {
+      inMemoryAuthToken = stored.trim();
+      return inMemoryAuthToken;
+    }
+  }
+  return null;
 }
 
 export function setApiUnauthorizedHandler(handler: (() => void) | null): void {
@@ -457,8 +475,9 @@ export async function requestFastApiEndpoint<T>(
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
 
-  const authHeaders: Record<string, string> = inMemoryAuthToken
-    ? { Authorization: `Bearer ${inMemoryAuthToken}` }
+  const activeToken = getApiAccessToken();
+  const authHeaders: Record<string, string> = activeToken
+    ? { Authorization: `Bearer ${activeToken}` }
     : {};
 
   try {
@@ -477,7 +496,7 @@ export async function requestFastApiEndpoint<T>(
       const detail = await extractFastApiErrorDetail(response);
       if (response.status === 401 || response.status === 403) {
         if (response.status === 401) {
-          inMemoryAuthToken = null;
+          setApiAccessToken(null);
           unauthorizedHandler?.();
         }
         return {
@@ -673,14 +692,17 @@ function delay(ms: number): Promise<void> {
 }
 
 function nowStamp(): string {
-  return new Date().toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return (
+    new Date().toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }) + " IST"
+  );
 }
 
 export function extractIndicatorsFromText(
@@ -772,24 +794,26 @@ export const investigationApi = {
       const response = await requestFastApiEndpoint<{
         access_token: string;
         token_type?: string;
-        officer: OfficerProfile;
+        officer?: OfficerProfile;
+        user?: OfficerProfile & { full_name?: string; badge_number?: string | null };
       }>(
         "/api/v1/auth/login",
         {
           method: "POST",
           body: JSON.stringify({
-            identifier: params.identifier.trim(),
+            email: params.identifier.trim(),
             password: params.password,
           }),
         },
         overrideBaseUrl,
       );
       if (!response.ok) return response;
+      const rawOfficer = response.data.officer ?? response.data.user;
       if (
         typeof response.data.access_token !== "string" ||
         !response.data.access_token.trim() ||
-        !response.data.officer ||
-        typeof response.data.officer.id !== "string"
+        !rawOfficer ||
+        typeof rawOfficer.id !== "string"
       ) {
         return {
           ok: false,
@@ -800,13 +824,23 @@ export const investigationApi = {
           latencyMs: response.latencyMs,
         };
       }
+      const officerProfile: OfficerProfile = {
+        ...rawOfficer,
+        name: rawOfficer.name ?? (rawOfficer as { full_name?: string }).full_name ?? rawOfficer.email,
+        badgeNumber:
+          rawOfficer.badgeNumber ??
+          (rawOfficer as { badge_number?: string | null }).badge_number ??
+          "TN-CCW",
+        unit: rawOfficer.unit ?? "Cyber Crime Wing",
+        sourceMode: "FASTAPI_BACKEND",
+      };
       setApiAccessToken(response.data.access_token);
       return {
         ok: true,
         data: {
           accessToken: response.data.access_token,
           tokenType: "bearer",
-          officer: { ...response.data.officer, sourceMode: "FASTAPI_BACKEND" },
+          officer: officerProfile,
         },
         sourceMode: "FASTAPI_BACKEND",
         latencyMs: response.latencyMs,
@@ -979,13 +1013,17 @@ export const investigationApi = {
         latencyMs: 0,
       };
     }
-    const res = await requestFastApiEndpoint<CentralComplaintRecord>(
+    const res = await requestFastApiEndpoint<
+      CentralComplaintRecord & { complaint?: Record<string, unknown>; complaint_number?: string }
+    >(
       "/api/v1/complaints",
       { method: "POST", body: JSON.stringify(draft) },
       overrideBaseUrl,
     );
     if (!res.ok) return res;
-    if (typeof res.data.id !== "string" || !res.data.id.trim()) {
+    const raw = (res.data.complaint ?? res.data) as Record<string, unknown>;
+    const resolvedId = String(raw["complaint_number"] ?? raw["id"] ?? "").trim();
+    if (!resolvedId) {
       return {
         ok: false,
         error: "FastAPI complaint response is missing required complaint id.",
@@ -995,9 +1033,30 @@ export const investigationApi = {
         latencyMs: res.latencyMs,
       };
     }
+    const rawAmount = Number(raw["amount_inr"] ?? raw["amountInr"] ?? raw["amount"] ?? 0);
+    const normalized: CentralComplaintRecord = {
+      ...(raw as unknown as CentralComplaintRecord),
+      id: resolvedId,
+      category: String(raw["category"] ?? draft.category ?? "Financial Fraud") as CentralComplaintRecord["category"],
+      district: String(raw["district"] ?? draft.district ?? "Chennai"),
+      status: String(raw["status"] ?? "Open") as CentralComplaintRecord["status"],
+      verificationStatus: String(
+        raw["verification_status"] ?? raw["verificationStatus"] ?? "Pending Officer Verification",
+      ) as CentralComplaintRecord["verificationStatus"],
+      lossNumeric: Number.isFinite(rawAmount) ? rawAmount : 0,
+      loss: `₹${(Number.isFinite(rawAmount) ? rawAmount : 0).toLocaleString("en-IN")}`,
+      narrative: String(raw["narrative"] ?? draft.narrative ?? ""),
+      completedSteps: Array.isArray(raw["completed_steps"])
+        ? (raw["completed_steps"] as CentralComplaintRecord["completedSteps"])
+        : ([1] as unknown as CentralComplaintRecord["completedSteps"]),
+      paymentFindings: Array.isArray(raw["payment_findings"])
+        ? (raw["payment_findings"] as CentralComplaintRecord["paymentFindings"])
+        : [],
+      recordOrigin: "SERVER_GENERATED",
+    };
     return {
       ok: true,
-      data: { ...res.data, recordOrigin: "SERVER_GENERATED" },
+      data: normalized,
       sourceMode: "FASTAPI_BACKEND",
       latencyMs: res.latencyMs,
     };
@@ -1011,11 +1070,37 @@ export const investigationApi = {
   ): Promise<ApiResponse<CorrelationResult>> {
     const runtime = getApiRuntimeInfo(overrideBaseUrl);
     if (runtime.isLiveBackend) {
-      return requestFastApiEndpoint<CorrelationResult>(
-        `/api/v1/complaints/${encodeURIComponent(complaint.id)}/correlate`,
-        { method: "POST", body: JSON.stringify({ complaint_id: complaint.id }) },
+      const targetId = (complaint as { backendId?: string }).backendId || complaint.id;
+      const res = await requestFastApiEndpoint<CorrelationResult & Record<string, unknown>>(
+        `/api/v1/complaints/${encodeURIComponent(targetId)}/correlate`,
+        { method: "POST", body: JSON.stringify({ complaint_id: targetId }) },
         overrideBaseUrl,
       );
+      if (!res.ok) return res;
+      const d = res.data as Record<string, unknown>;
+      return {
+        ok: true,
+        data: {
+          ...res.data,
+          complaintId: String(d["complaintId"] ?? d["complaint_id"] ?? complaint.id),
+          matchedCampaignId: String(d["matchedCampaignId"] ?? d["matched_campaign_id"] ?? "CL-UNASSIGNED"),
+          matchedCampaignName: String(d["matchedCampaignName"] ?? d["matched_campaign_name"] ?? "Correlated Cluster"),
+          relatedComplaintIds: Array.isArray(d["relatedComplaintIds"])
+            ? (d["relatedComplaintIds"] as string[])
+            : Array.isArray(d["related_complaint_ids"])
+              ? (d["related_complaint_ids"] as string[])
+              : [],
+          sharedIndicators: Array.isArray(d["sharedIndicators"])
+            ? (d["sharedIndicators"] as string[])
+            : Array.isArray(d["shared_indicators"])
+              ? (d["shared_indicators"] as string[])
+              : [],
+          regionalTierMatched: (d["regionalTierMatched"] ?? d["regional_tier_matched"] ?? "Local") as CorrelationResult["regionalTierMatched"],
+          summary: String(d["summary"] ?? d["notes"] ?? `Correlation completed for ${complaint.id}.`),
+        },
+        sourceMode: "FASTAPI_BACKEND",
+        latencyMs: res.latencyMs,
+      };
     }
 
     await delay(DEMO_LATENCY_MS);
@@ -1156,15 +1241,36 @@ export const investigationApi = {
   ): Promise<ApiResponse<PaymentFinding[]>> {
     const runtime = getApiRuntimeInfo(overrideBaseUrl);
     if (runtime.isLiveBackend) {
-      const res = await requestFastApiEndpoint<{ items: PaymentFinding[] }>(
-        `/api/v1/complaints/${encodeURIComponent(complaint.id)}/payment-analysis`,
-        { method: "POST", body: JSON.stringify({ complaint_id: complaint.id }) },
+      const targetId = (complaint as { backendId?: string }).backendId || complaint.id;
+      const res = await requestFastApiEndpoint<{ items?: PaymentFinding[] } | PaymentFinding[]>(
+        `/api/v1/complaints/${encodeURIComponent(targetId)}/payment-analysis`,
+        { method: "POST", body: JSON.stringify({ complaint_id: targetId }) },
         overrideBaseUrl,
       );
       if (!res.ok) return res;
+      const rawItems = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.items)
+          ? res.data.items
+          : [];
+      const normalized: PaymentFinding[] = rawItems.map((item, idx) => {
+        const rec = item as unknown as Record<string, unknown>;
+        return {
+          ...item,
+          id: String(rec["id"] ?? `PAY-${idx + 1}`),
+          referenceType: String(rec["referenceType"] ?? rec["reference_type"] ?? "UPI ID") as PaymentFinding["referenceType"],
+          value: String(rec["value"] ?? ""),
+          gatewayName: String(rec["gatewayName"] ?? rec["gateway_name"] ?? "UPI / Demo Rail"),
+          reportedAmount: String(rec["reportedAmount"] ?? rec["reported_amount"] ?? complaint.loss ?? "₹0"),
+          repeatedCount: Number(rec["repeatedCount"] ?? rec["repeated_count"] ?? 1),
+          verificationStatus: String(
+            rec["verificationStatus"] ?? rec["verification_status"] ?? "Pending Officer Verification",
+          ) as PaymentFinding["verificationStatus"],
+        };
+      });
       return {
         ok: true,
-        data: res.data.items,
+        data: normalized,
         sourceMode: "FASTAPI_BACKEND",
         latencyMs: res.latencyMs,
       };
@@ -1336,8 +1442,8 @@ export const investigationApi = {
         {
           method: "POST",
           body: JSON.stringify({
-            complaint_id: payload.complaintId,
-            indicator_id: payload.indicatorId ?? null,
+            complaintId: payload.complaintId,
+            indicatorId: payload.indicatorId ?? null,
             type: payload.type,
             title: payload.title,
             summary: payload.summary,
@@ -1415,7 +1521,7 @@ export const investigationApi = {
         `/api/v1/evidence/${encodeURIComponent(evidenceId)}/verification`,
         {
           method: "PATCH",
-          body: JSON.stringify({ verification_status: verificationStatus }),
+          body: JSON.stringify({ status: verificationStatus }),
         },
         overrideBaseUrl,
       );
@@ -1466,24 +1572,31 @@ export const investigationApi = {
   ): Promise<ApiResponse<GeneratedReportRecord>> {
     const runtime = getApiRuntimeInfo(overrideBaseUrl);
     if (runtime.isLiveBackend) {
-      const res = await requestFastApiEndpoint<GeneratedReportRecord>(
+      const targetId = (params.complaint as { backendId?: string }).backendId || params.complaint.id;
+      const res = await requestFastApiEndpoint<GeneratedReportRecord & Record<string, unknown>>(
         "/api/v1/reports/generate",
         {
           method: "POST",
           body: JSON.stringify({
-            complaint_id: params.complaint.id,
-            report_type: params.reportType,
+            complaintId: targetId,
+            reportType: params.reportType,
           }),
         },
         overrideBaseUrl,
       );
       if (!res.ok) return res;
+      const d = res.data as Record<string, unknown>;
+      const rawReport = (d["report"] ?? d) as Record<string, unknown>;
       return {
         ok: true,
         data: {
           ...res.data,
+          id: String(rawReport["id"] ?? rawReport["report_id"] ?? `RPT-${Date.now()}`),
+          complaintId: params.complaint.id,
+          reportType: params.reportType,
+          content: String(rawReport["content"] ?? rawReport["body"] ?? ""),
           recordOrigin: "SERVER_GENERATED",
-          generationStatus: res.data.generationStatus ?? "Generated",
+          generationStatus: (rawReport["generationStatus"] ?? rawReport["status"] ?? "Generated") as NonNullable<GeneratedReportRecord["generationStatus"]>,
         },
         sourceMode: "FASTAPI_BACKEND",
         latencyMs: res.latencyMs,

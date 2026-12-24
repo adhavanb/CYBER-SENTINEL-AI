@@ -68,7 +68,7 @@ INDICATOR_RELATION_MAP: dict[str, tuple[str, str, str]] = {
     "UPI ID": ("SHARED_UPI", "High", "strong"),
     "Phone": ("SHARED_PHONE", "High", "strong"),
     "Domain/URL": ("SHARED_HOSTING", "Medium", "weak"),
-    "Email": ("SHARED_PHONE", "Medium", "weak"),
+    "Email": ("SHARED_EMAIL", "Medium", "weak"),
     "Social Handle": ("SHARED_PHONE", "Medium", "weak"),
     "IP Address": ("SHARED_IP", "Low", "weak"),
     "Nameserver": ("SHARED_HOSTING", "Low", "weak"),

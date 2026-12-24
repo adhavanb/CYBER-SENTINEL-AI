@@ -276,7 +276,7 @@ export function suggestColumnMapping(headers: string[]): ImportColumnMapping {
   };
 
   return {
-    complaintId: findMatch([/complaint.?id/, /case.?id/, /ref(erence)?/, /^id$/]),
+    complaintId: findMatch([/^case.?ref$/, /complaint.?id/, /case.?id/, /ref(erence)?/, /^id$/]),
     district: findMatch([/district/, /city/, /location/, /jurisdiction/, /station/]),
     category: findMatch([/category/, /fraud.?type/, /offence/, /scam.?type/, /type/]),
     lossNumeric: findMatch([/loss/, /amount/, /inr/, /value/, /rupee/]),

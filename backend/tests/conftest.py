@@ -4,15 +4,41 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator
+from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL",
-    "postgresql+psycopg://cyber_sentinel:cyber_sentinel@127.0.0.1:5432/cyber_sentinel_test",
-)
+
+def _load_test_database_url() -> str:
+    """Load TEST_DATABASE_URL from env or backend/.env, never hardcoding credentials."""
+    url = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if not url:
+        env_file = Path(__file__).resolve().parents[1] / ".env"
+        if env_file.exists():
+            for line in env_file.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("#") and "=" in stripped:
+                    key, _, val = stripped.partition("=")
+                    if key.strip() == "TEST_DATABASE_URL" and val.strip():
+                        url = val.strip()
+                        break
+    if not url:
+        raise RuntimeError(
+            "TEST_DATABASE_URL must be set in the environment or backend/.env."
+        )
+    db_name = urlparse(url).path.lstrip("/")
+    if not db_name or db_name == "cyber_sentinel":
+        raise RuntimeError(
+            f"Refusing to run pytest against development database ({db_name!r}). "
+            "TEST_DATABASE_URL must target a separate test database (e.g. cyber_sentinel_test)."
+        )
+    return url
+
+
+TEST_DATABASE_URL = _load_test_database_url()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 from app.database.base import Base  # noqa: E402

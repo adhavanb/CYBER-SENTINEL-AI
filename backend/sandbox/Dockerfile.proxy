@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+
+RUN useradd --create-home --shell /bin/bash proxyuser
+WORKDIR /app
+COPY egress_proxy.py /app/egress_proxy.py
+RUN chown -R proxyuser:proxyuser /app
+USER proxyuser
+EXPOSE 3128
+CMD ["python", "/app/egress_proxy.py"]

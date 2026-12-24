@@ -1267,6 +1267,8 @@ export function relationTypeForIndicator(nodeType: Exclude<FraudGraphNodeType, "
       return { relationType: "SHARED_IP", strength: "weak", confidence: "Low" };
     case "Payment Gateway":
       return { relationType: "SHARED_GATEWAY", strength: "weak", confidence: "Low" };
+    case "Email":
+      return { relationType: "SHARED_EMAIL", strength: "weak", confidence: "Medium" };
     case "SSL Certificate":
       return { relationType: "SAME_SSL_CERT", strength: "weak", confidence: "Medium" };
     default:

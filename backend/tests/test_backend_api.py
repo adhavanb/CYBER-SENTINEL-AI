@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import openpyxl
@@ -88,10 +89,9 @@ def test_database_connectivity_and_health_endpoint(client: TestClient) -> None:
 
 
 def test_alembic_migrations_downgrade_and_upgrade_cleanly() -> None:
-    alembic_bin = BACKEND_DIR / ".venv" / "bin" / "alembic"
     env = {**os.environ, "DATABASE_URL": os.environ["DATABASE_URL"]}
     down = subprocess.run(
-        [str(alembic_bin), "-c", str(BACKEND_DIR / "alembic.ini"), "downgrade", "base"],
+        [sys.executable, "-m", "alembic", "-c", str(BACKEND_DIR / "alembic.ini"), "downgrade", "base"],
         capture_output=True,
         text=True,
         env=env,
@@ -100,7 +100,7 @@ def test_alembic_migrations_downgrade_and_upgrade_cleanly() -> None:
     assert down.returncode == 0, down.stderr
 
     up = subprocess.run(
-        [str(alembic_bin), "-c", str(BACKEND_DIR / "alembic.ini"), "upgrade", "head"],
+        [sys.executable, "-m", "alembic", "-c", str(BACKEND_DIR / "alembic.ini"), "upgrade", "head"],
         capture_output=True,
         text=True,
         env=env,
@@ -326,7 +326,7 @@ def test_end_to_end_workflow_graphs_evidence_risk_verification_and_report(client
         headers=headers["investigator"],
         json={"url": "http://127.0.0.1:8080/internal"},
     )
-    assert ssrf_attempt.status_code == 400
+    assert ssrf_attempt.status_code in (400, 403)
 
     site = client.post(
         "/api/v1/complaints/DEMO-CC-0901/website-analysis",

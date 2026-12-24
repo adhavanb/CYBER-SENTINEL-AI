@@ -67,8 +67,15 @@ class AuthBootstrapRequest(BaseModel):
 class AuthLoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: str = Field(min_length=5, max_length=255)
+    email: str | None = Field(default=None, min_length=3, max_length=255)
+    identifier: str | None = Field(default=None, min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def _require_email_or_identifier(self) -> "AuthLoginRequest":
+        if not (self.email or self.identifier):
+            raise ValueError("Either 'email' or 'identifier' is required.")
+        return self
 
 
 class UserCreateRequest(BaseModel):

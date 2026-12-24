@@ -125,6 +125,7 @@ def extract_or_link_indicator(
     return IndicatorOut(**serialize_indicator(hydrated))
 
 
+@router.patch("/indicators/{indicator_id}/verify", response_model=IndicatorOut)
 @router.patch("/indicators/{indicator_id}/verification", response_model=IndicatorOut)
 def verify_indicator(
     indicator_id: str,
@@ -447,3 +448,155 @@ def list_audit_logs(
         )
         for row in rows
     ]
+
+
+@router.get("/evidence/{evidence_id}/verify-hash")
+def verify_evidence_hash(
+    evidence_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Verify server-recorded SHA-256 integrity of an evidence item and log custody event."""
+    import hashlib
+    import hmac
+    from pathlib import Path
+
+    item = db.execute(
+        select(EvidenceItem).where(
+            (EvidenceItem.evidence_code == evidence_id) | (EvidenceItem.id == evidence_id)
+        )
+    ).scalar_one_or_none()
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence item not found.")
+
+    integrity_status = "VERIFIED"
+    actual_sha256: str | None = None
+    storage_ref = getattr(item, "storage_ref", None) or getattr(item, "storage_reference", None) or (item.summary if (item.summary or "").startswith("private://screenshots/") else "")
+    if storage_ref.startswith("private://screenshots/"):
+        filename = storage_ref.removeprefix("private://screenshots/")
+        if not filename or Path(filename).name != filename or ".." in filename:
+            integrity_status = "INVALID_PATH"
+        else:
+            base_dir = (Path(__file__).resolve().parents[3] / "storage" / "screenshots").resolve()
+            target = (base_dir / filename).resolve()
+            if not str(target).startswith(str(base_dir)):
+                integrity_status = "INVALID_PATH"
+            elif not target.is_file():
+                integrity_status = "FILE_MISSING"
+            else:
+                actual_sha256 = hashlib.sha256(target.read_bytes()).hexdigest()
+                integrity_status = (
+                    "VERIFIED"
+                    if hmac.compare_digest(actual_sha256, item.sha256)
+                    else "MISMATCH"
+                )
+
+    append_audit_log(
+        db,
+        user=current_user,
+        action="Evidence hash verified",
+        target=item.evidence_code,
+        result="Success" if integrity_status == "VERIFIED" else "Warning",
+    )
+    db.commit()
+    return {
+        "evidenceId": item.evidence_code,
+        "recordedSha256": item.sha256,
+        "actualSha256": actual_sha256,
+        "integrityStatus": integrity_status,
+        "provenance": getattr(item, "record_origin", "SERVER_GENERATED"),
+    }
+
+
+@router.get("/reports/{report_id}/export")
+def export_report(
+    report_id: str,
+    format: str = Query(default="txt", pattern="^(txt|pdf|docx)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Export an investigation report or draft notice in TXT, PDF, or DOCX format."""
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+    from fastapi.responses import Response
+
+    report = db.execute(
+        select(InvestigationReport).where(
+            (InvestigationReport.report_code == report_id) | (InvestigationReport.id == report_id)
+        )
+    ).scalar_one_or_none()
+    if report is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+
+    text_body = (
+        f"CYBER SENTINEL AI — {report.report_type}\n"
+        f"Report ID: {report.report_code}\n"
+        f"Status: DRAFT — REQUIRES AUTHORIZED HUMAN/LEGAL REVIEW\n"
+        f"Generated: {format_timestamp(report.created_at)}\n\n"
+        f"{getattr(report, 'content_text', None) or getattr(report, 'summary', None) or ''}\n"
+    )
+
+    append_audit_log(
+        db,
+        user=current_user,
+        action=f"Report exported ({format.upper()})",
+        target=report.report_code,
+        result="Success",
+    )
+    db.commit()
+
+    if format == "txt":
+        return Response(
+            content=text_body.encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{report.report_code}.txt"'},
+        )
+
+    if format == "pdf":
+        safe_line = text_body.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")[:300]
+        stream = f"BT /F1 10 Tf 50 750 Td ({safe_line.splitlines()[0]}) Tj ET".encode("latin-1", "replace")
+        pdf_bytes = (
+            b"%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
+            b"2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n"
+            b"3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n"
+            b"4 0 obj<< /Length " + str(len(stream)).encode() + b" >>stream\n" + stream + b"\nendstream endobj\n"
+            b"5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\n"
+            b"xref\n0 6\n0000000000 65535 f \ntrailer<< /Size 6 /Root 1 0 R >>\nstartxref\n0\n%%EOF"
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{report.report_code}.pdf"'},
+        )
+
+    # DOCX
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            "</Types>",
+        )
+        zf.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f"<w:body><w:p><w:r><w:t>{escape(text_body)}</w:t></w:r></w:p></w:body></w:document>",
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{report.report_code}.docx"'},
+    )

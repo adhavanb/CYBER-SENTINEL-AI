@@ -7,7 +7,7 @@ import hashlib
 import io
 import ipaddress
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
@@ -51,10 +51,15 @@ def format_rupees(amount: float) -> str:
     return f"₹{','.join(groups)},{last_three}"
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
 def format_timestamp(dt: datetime | None) -> str:
     if dt is None:
         dt = datetime.now(timezone.utc)
-    return dt.astimezone(timezone.utc).strftime("%d %b %Y, %I:%M %p UTC")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
 
 
 def build_complaint_fingerprint(

@@ -42,6 +42,11 @@ class Settings(BaseSettings):
         alias="BOOTSTRAP_ADMIN_NAME",
     )
     max_upload_bytes: int = 5 * 1024 * 1024  # 5 MiB limit for CSV/XLSX imports
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
+    ollama_model: str = Field(default="qwen2.5:3b", alias="OLLAMA_MODEL")
+    ollama_timeout_seconds: float = Field(default=30.0, alias="OLLAMA_TIMEOUT_SECONDS")
+    sandbox_worker_url: str = Field(default="http://127.0.0.1:8090", alias="SANDBOX_WORKER_URL")
+    sandbox_auth_token: str = Field(default="", alias="SANDBOX_AUTH_TOKEN")
 
     @property
     def allowed_origins(self) -> list[str]:
@@ -69,4 +74,6 @@ def get_jwt_signing_key() -> str:
     configured = get_settings().jwt_secret_key.strip()
     if configured:
         return configured
+    if get_settings().app_env.strip().lower() == "production":
+        raise RuntimeError("JWT_SECRET_KEY must be configured when APP_ENV=production.")
     return _EPHEMERAL_JWT_SECRET

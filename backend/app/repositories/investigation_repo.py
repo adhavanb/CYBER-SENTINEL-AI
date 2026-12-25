@@ -606,7 +606,11 @@ def create_complaint_with_extraction(
             select(Campaign).where(Campaign.campaign_code == target_camp_code)
         ).scalar_one_or_none()
 
-    steps = ["upload", "validation", "extraction"] if extracted else ["upload", "validation"]
+    steps = (
+        ["upload", "validation", "extraction", "correlation", "fraud-network"]
+        if extracted
+        else ["upload", "validation"]
+    )
     priority = "High" if loss_numeric >= 150000 else "Medium" if loss_numeric >= 50000 else "Low"
     date_label = reported_date or datetime.now(timezone.utc).strftime("%d %b %Y")
 
@@ -686,11 +690,22 @@ def create_complaint_with_extraction(
         )
     )
 
+    # Auto-compute deterministic risk score on ingest (manual recompute remains available)
+    try:
+        db.flush()
+        hydrated_for_risk = resolve_complaint(db, complaint.id)
+        if hydrated_for_risk is not None:
+            run_risk_assessment_for_complaint(db, complaint=hydrated_for_risk, user=user)
+            steps = _mark_step(list(complaint.completed_steps_json or steps), "risk")
+            complaint.completed_steps_json = steps
+    except Exception:  # noqa: BLE001
+        pass
+
     append_audit_log(
         db,
         user=user,
         complaint_uuid=complaint.id,
-        action=f"Complaint ingested & {len(extracted)} indicator(s) extracted",
+        action=f"Complaint ingested, {len(extracted)} indicator(s) extracted, risk score auto-computed",
         target=code,
         result="Success",
         details={"provenance": provenance, "extractedCount": len(extracted)},

@@ -136,6 +136,12 @@ def create_complaint(
             detail=dup_error or "Duplicate complaint rejected.",
         )
     db.commit()
+    if payload.domain:
+        try:
+            from app.services.osint_service import enqueue_osint_domain
+            enqueue_osint_domain(payload.domain, complaint_id=complaint.complaint_code)
+        except Exception:  # noqa: BLE001
+            pass
     hydrated = resolve_complaint(db, complaint.id)
     assert hydrated is not None
     return ComplaintCreateResponse(
@@ -186,6 +192,12 @@ def bulk_import_complaints_json(
         else:
             imported_ids.append(complaint.complaint_code)
             total_extracted += extracted_cnt
+            if mapped.get("domain"):
+                try:
+                    from app.services.osint_service import enqueue_osint_domain
+                    enqueue_osint_domain(str(mapped["domain"]), complaint_id=complaint.complaint_code)
+                except Exception:  # noqa: BLE001
+                    pass
             rows_out.append(
                 BulkImportRowResult(
                     rowIndex=idx,
@@ -318,6 +330,12 @@ async def bulk_import_spreadsheet_file(
         else:
             imported_ids.append(complaint.complaint_code)
             total_extracted += extracted_cnt
+            if mapped.get("domain"):
+                try:
+                    from app.services.osint_service import enqueue_osint_domain
+                    enqueue_osint_domain(str(mapped["domain"]), complaint_id=complaint.complaint_code)
+                except Exception:  # noqa: BLE001
+                    pass
             rows_out.append(
                 BulkImportRowResult(
                     rowIndex=idx,

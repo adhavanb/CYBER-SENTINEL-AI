@@ -61,10 +61,14 @@ def is_prohibited_ip(ip_str: str) -> bool:
         addr = ipaddress.ip_address(ip_str)
     except ValueError:
         return True
-    if addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_multicast or addr.is_reserved or addr.is_unspecified:
-        return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         return is_prohibited_ip(str(addr.ipv4_mapped))
+    # NAT64 / DNS64 well-known prefix (64:ff9b::/96): validate embedded IPv4 instead of blanket-blocking
+    if isinstance(addr, ipaddress.IPv6Address) and addr in ipaddress.ip_network("64:ff9b::/96"):
+        embedded_v4 = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        return is_prohibited_ip(str(embedded_v4))
+    if addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_multicast or addr.is_reserved or addr.is_unspecified:
+        return True
     return False
 
 

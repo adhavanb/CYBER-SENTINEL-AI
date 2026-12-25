@@ -529,6 +529,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
   const [isPersistedLocally, setIsPersistedLocally] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [hydrateNonce, setHydrateNonce] = useState(0);
   const skipNextPersistRef = useRef(false);
   const datasetRef = useRef<InvestigationDataset>(dataset);
   datasetRef.current = dataset;
@@ -710,7 +711,7 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
     }
     setHasHydrated(true);
     return undefined;
-  }, [activeOfficerName, isAuthenticated, runtime.apiBaseUrl, runtime.isLiveBackend]);
+  }, [activeOfficerName, hydrateNonce, isAuthenticated, runtime.apiBaseUrl, runtime.isLiveBackend]);
 
   // Persist subsequent synthetic demo mutations ONLY in SYNTHETIC_DEMO mode
   useEffect(() => {
@@ -841,6 +842,8 @@ export function InvestigationProvider({ children }: { children: ReactNode }) {
           return next;
         });
         setActiveComplaintIdState(created.data.id);
+        // Immediately re-hydrate complaints, indicators, fraud graph, evidence, reports & audit logs
+        setHydrateNonce((n) => n + 1);
         return {
           ok: true,
           data: {
@@ -2338,7 +2341,8 @@ export function WorkflowPipelineBar({ currentStep }: { currentStep: WorkflowStep
           </span>
 
           <span className="text-[11px] font-medium text-[#5B6B82]">
-            {activeComplaint.completedSteps.length} / {WORKFLOW_STEPS.length} stages completed
+            {WORKFLOW_STEPS.filter((s) => activeComplaint.completedSteps.includes(s.id)).length} /{" "}
+            {WORKFLOW_STEPS.length} stages completed
           </span>
 
           {!runtime.isLiveBackend &&

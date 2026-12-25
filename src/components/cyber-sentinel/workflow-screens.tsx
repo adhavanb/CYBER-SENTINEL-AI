@@ -61,7 +61,7 @@ import {
   WorkflowPipelineBar,
 } from "@/components/cyber-sentinel/investigation-context";
 import { BulkComplaintImportPanel } from "@/components/cyber-sentinel/bulk-import-panel";
-import { demoNotice } from "@/lib/cyber-sentinel-data";
+import { demoNotice, TAMIL_NADU_DISTRICTS } from "@/lib/cyber-sentinel-data";
 import {
   SYNTHETIC_DEMO_BANNER,
   VERIFICATION_STATUSES,
@@ -491,13 +491,11 @@ export function UnifiedUploadComplaintsScreen() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {["Erode", "Salem", "Coimbatore", "Chennai", "Madurai", "Vellore"].map(
-                          (d) => (
-                            <SelectItem key={d} value={d}>
-                              {d}
-                            </SelectItem>
-                          ),
-                        )}
+                        {TAMIL_NADU_DISTRICTS.map((d) => (
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1404,7 +1402,7 @@ export function UnifiedInvestigationWorkspaceScreen() {
   const [verifyNote, setVerifyNote] = useState("");
   const [selectedIndId, setSelectedIndId] = useState<string | null>(null);
 
-  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
+  if (!activeComplaint) return <EmptyWorkflowState title="Risk Analysis" />;
 
   const linkedIndicators = getIndicatorsForComplaint(activeComplaint.id);
   const linkedEvidence = getEvidenceForComplaint(activeComplaint.id);
@@ -1785,13 +1783,69 @@ export function UnifiedWebsiteInvestigationScreen() {
     ? domainInd.value.startsWith("http")
       ? domainInd.value
       : `https://${domainInd.value}`
-    : "https://portal-review.example.net/vip-desk";
+    : "";
   const [urlInput, setUrlInput] = useState(
     activeComplaint?.websiteFinding?.url ?? defaultDomainUrl,
   );
   const [simulateError, setSimulateError] = useState(false);
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
+  const [osintNet, setOsintNet] = useState<{
+    ipAddresses: string[];
+    nameservers: string[];
+    registrar: string;
+    domainAgeDays: number | null;
+    status: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const nextUrl = activeComplaint?.websiteFinding?.url ?? defaultDomainUrl;
+    if (nextUrl) {
+      setUrlInput(nextUrl);
+    }
+  }, [activeComplaint?.id, activeComplaint?.websiteFinding?.url, defaultDomainUrl]);
+
+  useEffect(() => {
+    const rawTarget = (urlInput || activeComplaint?.websiteFinding?.domain || "").trim();
+    const normDomain = rawTarget.replace(/^https?:\/\//i, "").split("/")[0]?.split(":")[0]?.toLowerCase() ?? "";
+    if (!normDomain || normDomain.endsWith(".invalid") || normDomain.endsWith(".test")) {
+      setOsintNet(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { getApiAccessToken, getApiRuntimeInfo } = await import("@/lib/investigation-api");
+        const cfg = getApiRuntimeInfo();
+        if (!cfg.isLiveBackend) return;
+        const token = getApiAccessToken();
+        const resp = await fetch(
+          `${cfg.apiBaseUrl}/api/v1/osint/result?domain=${encodeURIComponent(normDomain)}`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+        );
+        if (!resp.ok || cancelled) return;
+        const payload = await resp.json();
+        if (cancelled) return;
+        if (payload?.found && payload.result) {
+          setOsintNet({
+            ipAddresses: Array.isArray(payload.result.ipAddresses) ? payload.result.ipAddresses : [],
+            nameservers: Array.isArray(payload.result.nameservers) ? payload.result.nameservers : [],
+            registrar: String(payload.result.registrar ?? "Unavailable"),
+            domainAgeDays:
+              typeof payload.result.domainAgeDays === "number" ? payload.result.domainAgeDays : null,
+            status: String(payload.result.status ?? "ok"),
+          });
+        } else {
+          setOsintNet(null);
+        }
+      } catch {
+        if (!cancelled) setOsintNet(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [urlInput, activeComplaint?.websiteFinding?.domain]);
 
   if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
 
@@ -1838,6 +1892,41 @@ export function UnifiedWebsiteInvestigationScreen() {
 
       <StatusAlert state={status} message={message} onRetry={() => void submitReview()} />
 
+      {osintNet && (osintNet.ipAddresses.length > 0 || osintNet.nameservers.length > 0) && (
+        <Card className="rounded-md border-[#BFDBFE] bg-[#F8FAFC] shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm text-[#0B2046]">
+              Live OSINT Network Context (Auto-Loaded)
+            </CardTitle>
+            <Badge variant="outline">OSINT (SpiderFoot)</Badge>
+          </CardHeader>
+          <CardContent className="grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded border bg-white p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">Resolved IP (OSINT)</p>
+              <p className="mt-0.5 font-mono font-semibold">
+                {osintNet.ipAddresses.length > 0 ? osintNet.ipAddresses.join(", ") : "Unavailable"}
+              </p>
+            </div>
+            <div className="rounded border bg-white p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">Nameservers (OSINT)</p>
+              <p className="mt-0.5 font-mono font-semibold">
+                {osintNet.nameservers.length > 0 ? osintNet.nameservers.join(", ") : "Unavailable"}
+              </p>
+            </div>
+            <div className="rounded border bg-white p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">Registrar</p>
+              <p className="mt-0.5 font-semibold">{osintNet.registrar || "Unavailable"}</p>
+            </div>
+            <div className="rounded border bg-white p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">Domain Age</p>
+              <p className="mt-0.5 font-semibold">
+                {osintNet.domainAgeDays !== null ? `${osintNet.domainAgeDays} days` : "Unavailable"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="rounded-md shadow-none">
         <CardContent className="space-y-3 p-4">
           <form onSubmit={(e) => void submitReview(e)} className="flex flex-wrap gap-2">
@@ -1868,7 +1957,20 @@ export function UnifiedWebsiteInvestigationScreen() {
         </CardContent>
       </Card>
 
-      {finding ? (
+      {status === "error" ||
+      status === "unauthorized" ||
+      status === "server_unavailable" ||
+      status === "timeout" ? (
+        <Card className="rounded-md border-[#FCA5A5] bg-[#FEF2F2] shadow-none">
+          <CardContent className="p-4 text-xs text-[#991B1B]">
+            <p className="font-semibold">Website review failed</p>
+            <p className="mt-1">
+              {message ||
+                "The requested website review could not be completed. The previous snapshot is hidden to avoid confusion with this target."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : finding ? (
         <div className="space-y-4">
           {finding.inspectionStatus === "safety_blocked" && (
             <div
@@ -1916,8 +2018,20 @@ export function UnifiedWebsiteInvestigationScreen() {
                   { label: "HTTP Status", value: finding.httpStatus },
                   { label: "Redirect Chain", value: finding.redirectChain },
                   { label: "SSL Metadata", value: finding.sslStatus },
-                  { label: "Resolved IP", value: finding.ipAddress },
-                  { label: "Nameserver", value: finding.nameserver },
+                  {
+                    label: osintNet && osintNet.ipAddresses.length > 0 ? "Resolved IP (OSINT)" : "Resolved IP (Simulated)",
+                    value:
+                      osintNet && osintNet.ipAddresses.length > 0
+                        ? osintNet.ipAddresses.join(", ")
+                        : finding.ipAddress,
+                  },
+                  {
+                    label: osintNet && osintNet.nameservers.length > 0 ? "Nameserver (OSINT)" : "Nameserver (Simulated)",
+                    value:
+                      osintNet && osintNet.nameservers.length > 0
+                        ? osintNet.nameservers.join(", ")
+                        : finding.nameserver,
+                  },
                   ...(finding.screenshotSha256
                     ? [{ label: "Screenshot SHA-256", value: finding.screenshotSha256 }]
                     : []),
@@ -1972,7 +2086,7 @@ export function UnifiedPaymentAnalysisScreen() {
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
-  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
+  if (!activeComplaint) return <EmptyWorkflowState title="Risk Analysis" />;
 
   const handleRefresh = async () => {
     setStatus("loading");
@@ -2090,7 +2204,7 @@ export function UnifiedRiskAnalysisScreen() {
   const [status, setStatus] = useState<ApiUiState>("idle");
   const [message, setMessage] = useState("");
 
-  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
+  if (!activeComplaint) return <EmptyWorkflowState title="Risk Analysis" />;
 
   const handleCompute = async () => {
     setStatus("loading");
@@ -2520,7 +2634,7 @@ export function UnifiedReportsScreen() {
     setMessage("");
   }, [activeId]);
 
-  if (!activeComplaint) return <EmptyWorkflowState title="Website Investigation" />;
+  if (!activeComplaint) return <EmptyWorkflowState title="Risk Analysis" />;
 
   const existingForCase = dataset.reports.find(
     (r) => r.complaintId === activeComplaint.id && r.reportType === reportType,

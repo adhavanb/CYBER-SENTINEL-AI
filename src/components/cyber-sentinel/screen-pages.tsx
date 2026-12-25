@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -527,12 +527,185 @@ function WebsiteInvestigation() {
 
 function DomainIntelligence() {
   const screen = getScreenDefinition("domain-intelligence");
-  const { activeComplaint } = useInvestigation();
-  const [domain, setDomain] = useState(
-    activeComplaint?.websiteFinding?.domain ?? "",
-  );
+  const { activeComplaint, getIndicatorsForComplaint } = useInvestigation();
+  const { runtime } = useAuth();
+  const activeDomainInd = activeComplaint
+    ? getIndicatorsForComplaint(activeComplaint.id).find((i) => i.nodeType === "Domain/URL")
+    : undefined;
+  const resolvedActiveDomain = (
+    activeComplaint?.websiteFinding?.domain ||
+    activeDomainInd?.value ||
+    ""
+  )
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split("/")[0]
+    ?.split(":")[0] ?? "";
+  const [domain, setDomain] = useState(resolvedActiveDomain);
+
+  useEffect(() => {
+    if (resolvedActiveDomain) {
+      setDomain(resolvedActiveDomain);
+      setSearched(false);
+    }
+  }, [activeComplaint?.id, resolvedActiveDomain]);
   const [searched, setSearched] = useState(false);
+  const [osintLoading, setOsintLoading] = useState(false);
+  const [osintResult, setOsintResult] = useState<{
+    domain: string;
+    status: string;
+    message: string;
+    cached: boolean;
+    partial: boolean;
+    source: string;
+    scannedAt: string;
+    domainAgeDays: number | null;
+    creationDate: string;
+    registrar: string;
+    nameservers: string[];
+    mxRecords?: string[];
+    txtRecords?: string[];
+    ipAddresses: string[];
+    country: string;
+    asn: string;
+    subdomains: string[];
+    relatedDomains: string[];
+    similarDomains?: string[];
+    coHostedSites?: string[];
+    socialAccounts?: string[];
+    webServer?: string;
+    analyticsIds?: string[];
+    emails: string[];
+    phones: string[];
+    blacklistHits: string[];
+    sslDetails: string;
+    disclaimer: string;
+  } | null>(null);
+  const [osintServiceOnline, setOsintServiceOnline] = useState<boolean | null>(null);
+  const [osintQueueCounts, setOsintQueueCounts] = useState<{
+    queued: number;
+    scanning: number;
+    complete: number;
+    failed: number;
+    cachedDomains: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!runtime.isLiveBackend) return;
+    const normDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0]?.split(":")[0] ?? "";
+    if (!normDomain) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { getApiAccessToken } = await import("@/lib/investigation-api");
+        const token = getApiAccessToken();
+        const resp = await fetch(
+          `${runtime.apiBaseUrl}/api/v1/osint/result?domain=${encodeURIComponent(normDomain)}`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+        );
+        if (!resp.ok || cancelled) return;
+        const payload = await resp.json();
+        if (cancelled) return;
+        if (payload?.found && payload.result) {
+          setOsintResult(payload.result);
+        }
+      } catch {
+        // Non-fatal: user can still click Run OSINT Enrichment manually
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [domain, runtime.apiBaseUrl, runtime.isLiveBackend]);
+
+  useEffect(() => {
+    if (!runtime.isLiveBackend) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const { getApiAccessToken } = await import("@/lib/investigation-api");
+        const token = getApiAccessToken();
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const [stRes, qRes] = await Promise.all([
+          fetch(`${runtime.apiBaseUrl}/api/v1/osint/status`, { headers }),
+          fetch(`${runtime.apiBaseUrl}/api/v1/osint/queue`, { headers }),
+        ]);
+        if (cancelled) return;
+        if (stRes.ok) {
+          const stData = await stRes.json();
+          setOsintServiceOnline(Boolean(stData.available));
+        } else {
+          setOsintServiceOnline(false);
+        }
+        if (qRes.ok) {
+          const qData = await qRes.json();
+          setOsintQueueCounts({
+            queued: Number(qData?.counts?.queued ?? 0),
+            scanning: Number(qData?.counts?.scanning ?? 0),
+            complete: Number(qData?.counts?.complete ?? 0),
+            failed: Number(qData?.counts?.failed ?? 0),
+            cachedDomains: Number(qData?.cachedDomains ?? 0),
+          });
+        }
+      } catch {
+        if (!cancelled) setOsintServiceOnline(false);
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [runtime.isLiveBackend, runtime.apiBaseUrl]);
+
   if (!screen) return null;
+
+  const runOsintEnrich = async (rescan = false) => {
+    const trimmed = domain.trim();
+    if (!trimmed) {
+      toast.error("Enter a domain name.");
+      return;
+    }
+    if (!runtime.isLiveBackend) {
+      toast.info("OSINT service requires FastAPI backend mode (VITE_API_BASE_URL).");
+      return;
+    }
+    setOsintLoading(true);
+    try {
+      const { getApiAccessToken } = await import("@/lib/investigation-api");
+      const token = getApiAccessToken();
+      const resp = await fetch(`${runtime.apiBaseUrl}/api/v1/osint/enrich`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          complaint_id: activeComplaint?.id ?? null,
+          domain: trimmed,
+          rescan,
+        }),
+      });
+      if (!resp.ok) {
+        toast.error(`OSINT enrichment failed (HTTP ${resp.status}).`);
+        return;
+      }
+      const data = await resp.json();
+      setOsintResult(data);
+      if (data.status === "offline") {
+        toast.warning("OSINT service offline — showing passive DNS fallback only.");
+      } else if (data.status === "demo_domain") {
+        toast.info("Demo domain — no public OSINT data.");
+      } else {
+        toast.success(`OSINT enrichment complete for ${data.domain}.`);
+      }
+    } catch {
+      toast.error("OSINT service offline or unreachable.");
+    } finally {
+      setOsintLoading(false);
+    }
+  };
 
   const activeFinding = activeComplaint?.websiteFinding;
 
@@ -567,11 +740,46 @@ function DomainIntelligence() {
           </Button>
         }
       />
+      {runtime.isLiveBackend && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-block size-2 rounded-full ${
+                osintServiceOnline === true
+                  ? "bg-emerald-600"
+                  : osintServiceOnline === false
+                    ? "bg-amber-500"
+                    : "bg-slate-400"
+              }`}
+            />
+            <span className="font-medium text-foreground">
+              OSINT Automation (SpiderFoot):{" "}
+              {osintServiceOnline === true
+                ? "Online (30 passive modules)"
+                : osintServiceOnline === false
+                  ? "Offline"
+                  : "Checking…"}
+            </span>
+          </div>
+          {osintQueueCounts && (
+            <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+              <span>Queued: <strong className="text-foreground">{osintQueueCounts.queued}</strong></span>
+              <span>Scanning: <strong className="text-foreground">{osintQueueCounts.scanning}</strong></span>
+              <span>Complete: <strong className="text-foreground">{osintQueueCounts.complete}</strong></span>
+              <span>Failed: <strong className="text-foreground">{osintQueueCounts.failed}</strong></span>
+              <span>Cached: <strong className="text-foreground">{osintQueueCounts.cachedDomains}</strong></span>
+            </div>
+          )}
+        </div>
+      )}
       <Card className="rounded-md shadow-none">
         <CardContent className="flex flex-col gap-2 p-4 sm:flex-row">
           <Input
             value={domain}
-            onChange={(event) => setDomain(event.target.value)}
+            onChange={(event) => {
+              setDomain(event.target.value);
+              setSearched(false);
+            }}
             aria-label="Domain name"
             placeholder="Enter a domain"
           />
@@ -587,8 +795,162 @@ function DomainIntelligence() {
           >
             <Search /> Lookup sample
           </Button>
+          <Button
+            variant="secondary"
+            disabled={osintLoading}
+            onClick={() => void runOsintEnrich(false)}
+          >
+            <Globe className="size-4" />{" "}
+            {osintLoading ? "Scanning OSINT…" : "Run OSINT Enrichment"}
+          </Button>
+          {osintResult && (
+            <Button
+              variant="outline"
+              disabled={osintLoading}
+              onClick={() => void runOsintEnrich(true)}
+            >
+              <RefreshCw className="size-4" /> Re-scan
+            </Button>
+          )}
         </CardContent>
       </Card>
+      {osintResult && (
+        <Card className="rounded-md border-[#BFDBFE] bg-[#F8FAFC] shadow-none">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="text-sm text-[#0B2046]">
+                {osintResult.source} · {osintResult.domain}
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Scanned: {osintResult.scannedAt}
+                {osintResult.cached ? " · Cached" : ""}
+                {osintResult.partial ? " · Partial" : ""}
+              </p>
+            </div>
+            <StatusBadge
+              label={
+                osintResult.status === "ok"
+                  ? "OSINT Complete"
+                  : osintResult.status === "partial"
+                    ? "Partial (Timeout)"
+                    : osintResult.status === "offline"
+                      ? "OSINT Offline"
+                      : osintResult.status === "demo_domain"
+                        ? "Demo Domain"
+                        : osintResult.status
+              }
+            />
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <p className="text-muted-foreground">{osintResult.message}</p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">Domain Age</p>
+                <p
+                  className={`font-semibold ${
+                    osintResult.domainAgeDays !== null && osintResult.domainAgeDays < 30
+                      ? "text-[#DC2626]"
+                      : "text-foreground"
+                  }`}
+                >
+                  {osintResult.domainAgeDays !== null
+                    ? `${osintResult.domainAgeDays} days (${osintResult.creationDate})`
+                    : "Unavailable"}
+                </p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">Registrar</p>
+                <p className="font-semibold">{osintResult.registrar}</p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">IP Addresses</p>
+                <p className="font-mono font-semibold">
+                  {osintResult.ipAddresses.length > 0
+                    ? osintResult.ipAddresses.join(", ")
+                    : "Unavailable"}
+                </p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">Country / ASN</p>
+                <p className="font-semibold">
+                  {osintResult.country} / {osintResult.asn}
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Nameservers ({osintResult.nameservers.length})
+                </p>
+                <p className="font-mono">
+                  {osintResult.nameservers.length > 0
+                    ? osintResult.nameservers.join(", ")
+                    : "Unavailable"}
+                </p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Blacklist Hits ({osintResult.blacklistHits.length})
+                </p>
+                <p className="font-semibold">
+                  {osintResult.blacklistHits.length > 0
+                    ? osintResult.blacklistHits.join(", ")
+                    : "None reported"}
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Subdomains ({osintResult.subdomains.length})
+                </p>
+                <p className="font-mono">
+                  {osintResult.subdomains.length > 0
+                    ? osintResult.subdomains.slice(0, 8).join(", ")
+                    : "Unavailable"}
+                </p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Public Emails / Phones
+                </p>
+                <p>
+                  {osintResult.emails.length > 0 || osintResult.phones.length > 0
+                    ? [...osintResult.emails, ...osintResult.phones].slice(0, 6).join(", ")
+                    : "Unavailable"}
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Similar / Co-Hosted Domains
+                </p>
+                <p className="font-mono">
+                  {(osintResult.similarDomains?.length ?? 0) > 0 || (osintResult.coHostedSites?.length ?? 0) > 0
+                    ? [...(osintResult.similarDomains ?? []), ...(osintResult.coHostedSites ?? [])].slice(0, 8).join(", ")
+                    : "Unavailable"}
+                </p>
+              </div>
+              <div className="rounded border bg-white p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Web Server / Social / Analytics
+                </p>
+                <p>
+                  {[
+                    osintResult.webServer && osintResult.webServer !== "Unavailable" ? osintResult.webServer : null,
+                    ...(osintResult.socialAccounts ?? []).slice(0, 3),
+                    ...(osintResult.analyticsIds ?? []).slice(0, 2),
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "Unavailable"}
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] italic text-muted-foreground">{osintResult.disclaimer}</p>
+          </CardContent>
+        </Card>
+      )}
       {searched && (
         <p className="text-xs text-muted-foreground">
           Showing local sample context for{" "}
@@ -597,80 +959,183 @@ function DomainIntelligence() {
           verified.
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="rounded-md shadow-none">
-          <CardHeader className="flex flex-row items-start justify-between space-y-0">
-            <div>
-              <CardTitle className="text-sm">Domain overview</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">{domain}</p>
-            </div>
-            <StatusBadge label="Simulated — Unverified" />
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            {[
-              { label: "Registrar", value: activeFinding?.registrar ?? "Sample Registrar Ltd." },
-              { label: "Registration date", value: "17 Aug 2026 · sample" },
-              { label: "Expiry date", value: "17 Aug 2027 · sample" },
-              { label: "Domain age", value: "103 days · sample" },
-              { label: "Nameserver", value: activeFinding?.nameserver ?? "ns1.demo-host.invalid" },
-              { label: "IP address", value: activeFinding?.ipAddress ?? "192.0.2.41" },
-            ].map((item) => (
-              <div key={item.label} className="rounded-sm border p-3">
-                <p className="text-[11px] text-muted-foreground">{item.label}</p>
-                <p className="mt-1 text-sm font-medium">{item.value}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">DNS & nameservers</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              { type: "A", value: "192.0.2.41", ttl: "3600" },
-              { type: "MX", value: "mail.example.invalid", ttl: "3600" },
-              { type: "NS", value: "ns1.example.invalid", ttl: "86400" },
-              { type: "TXT", value: "v=spf1 sample", ttl: "3600" },
-            ].map((item) => (
-              <div
-                key={item.type}
-                className="grid grid-cols-[48px_minmax(0,1fr)_70px] gap-3 border-b pb-2 text-xs last:border-b-0"
-              >
-                <Badge variant="secondary">{item.type}</Badge>
-                <span className="break-all font-medium">{item.value}</span>
-                <span className="text-right text-muted-foreground">TTL {item.ttl}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">SSL certificate</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Status</span>
-              <StatusBadge label="Sample only" />
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Issuer</span>
-              <span className="font-medium">Example Certificate Authority</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Valid until</span>
-              <span className="font-medium">Not verified</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-md shadow-none">
-          <CardHeader>
-            <CardTitle className="text-sm">Related demo records</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Link
-              to="/$screen"
-              params={{ screen: "website-investigation" }}
+      {(() => {
+        const normDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0]?.split(":")[0] ?? "";
+        const isDemo =
+          !normDomain ||
+          normDomain.endsWith(".invalid") ||
+          normDomain.endsWith(".test") ||
+          normDomain === "example.com" ||
+          normDomain === "example.net" ||
+          normDomain === "example.org" ||
+          normDomain.endsWith(".example.com") ||
+          normDomain.endsWith(".example.net") ||
+          normDomain.endsWith(".example.org");
+        const matchedOsint =
+          osintResult && osintResult.domain.toLowerCase() === normDomain ? osintResult : null;
+        const hasLiveOsint = matchedOsint !== null && (matchedOsint.status === "ok" || matchedOsint.status === "partial");
+        const isOffline = matchedOsint !== null && matchedOsint.status === "offline";
+        const emptyLabel = isOffline
+          ? "OSINT service offline — live data unavailable"
+          : isDemo
+            ? "Simulated demo data — domain does not resolve"
+            : "Run OSINT Enrichment to load live domain data";
+        const overviewBadge = hasLiveOsint
+          ? "OSINT (SpiderFoot)"
+          : isOffline
+            ? "OSINT Offline"
+            : isDemo
+              ? "Simulated demo data — domain does not resolve"
+              : "Awaiting OSINT";
+
+        return (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card className="rounded-md shadow-none">
+              <CardHeader className="flex flex-row items-start justify-between space-y-0">
+                <div>
+                  <CardTitle className="text-sm">Domain overview</CardTitle>
+                  <p className="mt-1 text-xs text-muted-foreground">{normDomain || "No domain selected"}</p>
+                </div>
+                <StatusBadge label={overviewBadge} />
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {hasLiveOsint ? (
+                  [
+                    { label: "Registrar", value: matchedOsint.registrar },
+                    { label: "Registration date", value: matchedOsint.creationDate },
+                    { label: "Country / ASN", value: `${matchedOsint.country} / ${matchedOsint.asn}` },
+                    {
+                      label: "Domain age",
+                      value:
+                        matchedOsint.domainAgeDays !== null
+                          ? `${matchedOsint.domainAgeDays} days`
+                          : "Unavailable",
+                    },
+                    {
+                      label: "Nameserver",
+                      value:
+                        matchedOsint.nameservers.length > 0
+                          ? matchedOsint.nameservers.join(", ")
+                          : "Unavailable",
+                    },
+                    {
+                      label: "IP address",
+                      value:
+                        matchedOsint.ipAddresses.length > 0
+                          ? matchedOsint.ipAddresses.join(", ")
+                          : "Unavailable",
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-sm border p-3">
+                      <p className="text-[11px] text-muted-foreground">{item.label}</p>
+                      <p className="mt-1 break-all text-sm font-medium">{item.value}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="col-span-full rounded-sm border bg-muted/30 p-4 text-xs text-muted-foreground">
+                    {emptyLabel}
+                    {isDemo && activeFinding && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <span className="font-semibold text-foreground">Registrar:</span>{" "}
+                          {activeFinding.registrar}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-foreground">IP:</span>{" "}
+                          {activeFinding.ipAddress}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="rounded-md shadow-none">
+              <CardHeader>
+                <CardTitle className="text-sm">DNS &amp; nameservers</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {hasLiveOsint ? (
+                  [
+                    {
+                      type: "A",
+                      value:
+                        matchedOsint.ipAddresses.length > 0
+                          ? matchedOsint.ipAddresses.join(", ")
+                          : "Unavailable",
+                    },
+                    {
+                      type: "NS",
+                      value:
+                        matchedOsint.nameservers.length > 0
+                          ? matchedOsint.nameservers.join(", ")
+                          : "Unavailable",
+                    },
+                    {
+                      type: "MX",
+                      value:
+                        (matchedOsint.mxRecords?.length ?? 0) > 0
+                          ? (matchedOsint.mxRecords ?? []).join(", ")
+                          : "Unavailable",
+                    },
+                    {
+                      type: "TXT",
+                      value:
+                        (matchedOsint.txtRecords?.length ?? 0) > 0
+                          ? (matchedOsint.txtRecords ?? []).join(", ")
+                          : "Unavailable",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.type}
+                      className="grid grid-cols-[48px_minmax(0,1fr)] gap-3 border-b pb-2 text-xs last:border-b-0"
+                    >
+                      <Badge variant="secondary">{item.type}</Badge>
+                      <span className="break-all font-medium">{item.value}</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="rounded-sm border bg-muted/30 p-4 text-xs text-muted-foreground">
+                    {emptyLabel}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="rounded-md shadow-none">
+              <CardHeader>
+                <CardTitle className="text-sm">SSL certificate</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {hasLiveOsint ? (
+                  <>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Status</span>
+                      <StatusBadge label={matchedOsint.sslDetails !== "Unavailable" ? "OSINT Retrieved" : "Unavailable"} />
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Issuer / Details</span>
+                      <span className="break-all text-right font-medium">{matchedOsint.sslDetails}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Scanned</span>
+                      <span className="font-medium">{matchedOsint.scannedAt}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="rounded-sm border bg-muted/30 p-4 text-xs text-muted-foreground">
+                    {emptyLabel}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="rounded-md shadow-none">
+              <CardHeader>
+                <CardTitle className="text-sm">Related investigation records</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Link
+                  to="/$screen"
+                  params={{ screen: "website-investigation" }}
               className="flex items-center justify-between rounded-sm border p-3 text-sm hover:bg-muted/40"
             >
               Website investigation <ArrowUpRight className="size-4 text-primary" />
@@ -684,10 +1149,12 @@ function DomainIntelligence() {
             </Link>
           </CardContent>
         </Card>
-      </div>
+          </div>
+        );
+      })()}
       <NoteBanner tone="warning">
-        Domain registration, hosting, DNS, and SSL values are sample data and have not been
-        independently verified.
+        Live OSINT results come from local SpiderFoot passive modules (no API keys). Unavailable
+        fields are never replaced with sample data and require independent officer verification.
       </NoteBanner>
     </div>
   );

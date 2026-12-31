@@ -60,3 +60,6 @@ python3 ./sf.py -l 127.0.0.1:5001
 - **Public Metadata & Mentions**: `sfp_webanalytics`, `sfp_webserver`, `sfp_emailformat`, `sfp_accounts`
 - **Explicitly Excluded**: `sfp_certspotter`, `sfp_socialprofiles`, `sfp_ipinfo` (require API key); `sfp_dnscommonsrv` (brute-force SRV); `sfp_dnsneighbor` (scans neighboring IPs).
 - **Queue Endpoints**: `GET /api/v1/osint/queue` and `POST /api/v1/osint/queue` (auto-queued on complaint create/CSV import, non-blocking).
+
+Contributors: Adhavan B, Dhatchayini V
+
